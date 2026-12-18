@@ -29,6 +29,8 @@ SKIP_SSL=0
 FORCE_SSL=0
 BEHIND_PROXY=0
 SKIP_ALLOCATIONS=0
+ALLOW_INSECURE=0
+ALLOCATION_SKIP_LABEL=''
 NODE_ID_OVERRIDE="${NODE_ID:-}"
 TMP_DIR=''
 DETECTED_IP=''
@@ -56,6 +58,8 @@ Installs Pterodactyl Wings on a fresh Ubuntu 22.04/24.04/26.04 or Debian 12/13 V
 and registers it as a new node in the Panel in one command. It installs Docker and
 Wings, creates/selects a location, creates the node through the Panel Application API,
 writes /etc/pterodactyl/config.yml, adds allocations, and enables the wings service.
+For a node already created in the Panel UI, use the complete install-node command shown
+by Admin -> Nodes -> Configuration -> Generate Token for that node (or pass --node-id).
 
 Required:
   --panel-url URL          Panel URL, e.g. https://panel.example.com or http://203.0.113.10.
@@ -95,8 +99,11 @@ Node defaults and optional settings:
   --allocation-alias NAME  Optional IP alias for allocations.
   --no-allocations         Do not create allocations automatically.
   --behind-proxy           Mark the node as behind a proxy in the Panel.
-  --node-id ID             Use an existing Panel node ID instead of creating a new node
-                           (useful to finish a retry after a partial failure).
+  --allow-insecure         Skip TLS certificate verification when contacting the Panel
+                           API (for panels with self-signed certificates / debug mode).
+  --node-id ID             Use an existing Panel node ID instead of creating a new node.
+                           The Panel node Configuration tab Generate Token command includes
+                           this automatically; useful to finish a retry after a partial failure.
   -h, --help               Show this help and exit.
 
 Environment variables: PANEL_URL, PANEL_API_KEY, NODE_NAME, NODE_FQDN, NODE_MEMORY,
@@ -176,6 +183,10 @@ while [[ $# -gt 0 ]]; do
         --behind-proxy)
             [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
             BEHIND_PROXY=1
+            ;;
+        --allow-insecure)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            ALLOW_INSECURE=1
             ;;
         *)
             die "Unknown option: $opt. Run with --help for usage."
@@ -596,6 +607,10 @@ api_call() {
 
     : > "$API_RESPONSE_FILE"
 
+    if [[ "$ALLOW_INSECURE" -eq 1 ]]; then
+        curl_args+=(-k)
+    fi
+
     if [[ -n "$body" ]]; then
         curl_args+=(-d "$body")
     fi
@@ -631,43 +646,12 @@ if [[ "$API_STATUS" != '200' ]]; then
     api_fail 'Could not list Panel nodes with this API key'
 fi
 
-LOCATION_ID=''
-
-if [[ -n "$NODE_LOCATION_ID" ]]; then
-    api_call GET "/api/application/locations/$NODE_LOCATION_ID"
-
-    if [[ "$API_STATUS" != '200' ]]; then
-        api_fail "Location $NODE_LOCATION_ID is not accessible or does not exist"
-    fi
-
-    LOCATION_ID=$NODE_LOCATION_ID
-else
-    api_call GET '/api/application/locations?per_page=100'
-
-    if [[ "$API_STATUS" == '200' ]]; then
-        LOCATION_ID=$(jq -r '.data[0].attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
-    fi
-
-    if [[ -z "$LOCATION_ID" ]]; then
-        log "No location found; creating location '$LOCATION_SHORT'..."
-        location_body=$(jq -n --arg short "$LOCATION_SHORT" --arg long "$LOCATION_LONG" '{short: $short, long: $long}')
-        api_call POST '/api/application/locations' "$location_body"
-
-        if [[ "$API_STATUS" != '201' && "$API_STATUS" != '200' ]]; then
-            api_fail 'Could not create a location in the Panel'
-        fi
-
-        LOCATION_ID=$(jq -r '.attributes.id // .data.attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
-        [[ -n "$LOCATION_ID" ]] || die "The location was created in the Panel, but no location ID was returned."
-    fi
-
-    log "Using location ID: $LOCATION_ID"
-fi
-
 NODE_ID=''
+LOCATION_ID=''
 
 if [[ -n "$NODE_ID_OVERRIDE" ]]; then
     NODE_ID=$NODE_ID_OVERRIDE
+    LOCATION_ID=${NODE_LOCATION_ID:-'-'}
     log "Using existing Panel node ID: $NODE_ID"
 
     api_call GET "/api/application/nodes/$NODE_ID"
@@ -675,6 +659,37 @@ if [[ -n "$NODE_ID_OVERRIDE" ]]; then
         api_fail "Node $NODE_ID is not accessible or does not exist"
     fi
 else
+    if [[ -n "$NODE_LOCATION_ID" ]]; then
+        api_call GET "/api/application/locations/$NODE_LOCATION_ID"
+
+        if [[ "$API_STATUS" != '200' ]]; then
+            api_fail "Location $NODE_LOCATION_ID is not accessible or does not exist"
+        fi
+
+        LOCATION_ID=$NODE_LOCATION_ID
+    else
+        api_call GET '/api/application/locations?per_page=100'
+
+        if [[ "$API_STATUS" == '200' ]]; then
+            LOCATION_ID=$(jq -r '.data[0].attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
+        fi
+
+        if [[ -z "$LOCATION_ID" ]]; then
+            log "No location found; creating location '$LOCATION_SHORT'..."
+            location_body=$(jq -n --arg short "$LOCATION_SHORT" --arg long "$LOCATION_LONG" '{short: $short, long: $long}')
+            api_call POST '/api/application/locations' "$location_body"
+
+            if [[ "$API_STATUS" != '201' && "$API_STATUS" != '200' ]]; then
+                api_fail 'Could not create a location in the Panel'
+            fi
+
+            LOCATION_ID=$(jq -r '.attributes.id // .data.attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
+            [[ -n "$LOCATION_ID" ]] || die "The location was created in the Panel, but no location ID was returned."
+        fi
+
+        log "Using location ID: $LOCATION_ID"
+    fi
+
     log "Creating node '$NODE_NAME' in the Panel..."
     node_body=$(jq -n \
         --arg name "$NODE_NAME" \
@@ -733,17 +748,31 @@ if [[ "$SKIP_ALLOCATIONS" -eq 0 ]]; then
     api_call POST "/api/application/nodes/$NODE_ID/allocations" "$allocation_body"
 
     if [[ "$API_STATUS" != '204' && "$API_STATUS" != '200' && "$API_STATUS" != '201' ]]; then
-        api_fail "Node $NODE_ID was created, but allocations could not be added. Finish the setup with: rerun this command adding --node-id $NODE_ID"
+        if [[ -n "$NODE_ID_OVERRIDE" && ( "$API_STATUS" == '401' || "$API_STATUS" == '403' ) ]]; then
+            SKIP_ALLOCATIONS=1
+            ALLOCATION_SKIP_LABEL='not added (add them in Panel -> Nodes -> Allocations)'
+            warn 'The generated node deploy token cannot create allocations. Add allocations for this node in the Panel (Admin -> Nodes -> Allocation) before creating servers.'
+        else
+            api_fail "Node $NODE_ID was created, but allocations could not be added. Finish the setup with: rerun this command adding --node-id $NODE_ID"
+        fi
     fi
 fi
 
 log 'Writing the Wings configuration from the Panel...'
 cd /etc/pterodactyl
-/usr/local/bin/wings configure \
-    --panel-url "$PANEL_URL" \
-    --token "$API_KEY" \
-    --node "$NODE_ID" \
+
+wings_configure_args=(
+    --panel-url "$PANEL_URL"
+    --token "$API_KEY"
+    --node "$NODE_ID"
     --override
+)
+
+if [[ "$ALLOW_INSECURE" -eq 1 ]]; then
+    wings_configure_args+=(--allow-insecure)
+fi
+
+/usr/local/bin/wings configure "${wings_configure_args[@]}"
 
 [[ -s /etc/pterodactyl/config.yml ]] || die "Wings did not create /etc/pterodactyl/config.yml."
 
@@ -831,7 +860,7 @@ cat <<EOF
  Disk limit:            $NODE_DISK MB
  Daemon port:           $DAEMON_PORT
  SFTP port:             $SFTP_PORT
- Allocations:           $([[ "$SKIP_ALLOCATIONS" -eq 1 ]] && printf 'disabled' || printf '%s @ %s' "$ALLOCATION_PORTS" "$ALLOCATION_IP")
+ Allocations:           $([[ "$SKIP_ALLOCATIONS" -eq 1 ]] && printf '%s' "${ALLOCATION_SKIP_LABEL:-disabled}" || printf '%s @ %s' "$ALLOCATION_PORTS" "$ALLOCATION_IP")
  Wings service:         wings.service (active)
  Wings config:          /etc/pterodactyl/config.yml
 ========================================================================

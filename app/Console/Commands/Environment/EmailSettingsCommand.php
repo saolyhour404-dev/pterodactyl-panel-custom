@@ -49,7 +49,7 @@ class EmailSettingsCommand extends Command
 
         throw_unless(is_string($driver), PterodactylException::class, 'The mail driver selection must resolve to a single value.');
 
-        $this->variables['MAIL_DRIVER'] = $driver;
+        $this->variables['MAIL_MAILER'] = $driver;
 
         switch ($driver) {
             case 'smtp':
@@ -154,7 +154,7 @@ class EmailSettingsCommand extends Command
      */
     private function setupPostmarkDriverVariables(): void
     {
-        $this->variables['MAIL_DRIVER'] = 'smtp';
+        $this->variables['MAIL_MAILER'] = 'smtp';
         $this->variables['MAIL_HOST'] = 'smtp.postmarkapp.com';
         $this->variables['MAIL_PORT'] = '587';
         $credentials = $this->answer(fn () => $this->option('username') ?? $this->ask(

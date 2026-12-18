@@ -51,9 +51,9 @@ jobs:
           sudo bash pterodactyl-installer-ubuntu.sh
           ```
 
-          It automatically installs and configures everything, detects the server's public IPv4 address as the default URL, prompts in the terminal for an optional custom Panel domain/URL (press Enter for the default, or enter e.g. `panel.example.com` / `cloud.example.com` for automatic HTTPS), then prompts for the administrator email and password. The final summary prints a generated node deployment API key and a ready-to-run one-command node installer for new VPS servers.
+          It automatically installs and configures everything, detects the server's public IPv4 address as the default URL, prompts in the terminal for an optional custom Panel domain/URL (press Enter for the default, or enter e.g. `panel.example.com` / `cloud.example.com` for automatic HTTPS), then prompts for the administrator email and password. SMTP mail (`MAIL_MAILER=smtp`) is enabled for the Admin Mail Configuration page, and the final summary prints a generated node deployment API key, an SSO server delivery API key with `/api/application/sso` endpoints, and a ready-to-run one-command node installer for new VPS servers.
 
-          See docs/INSTALL-UBUNTU.md and docs/INSTALL-NODE.md for requirements and options.
+          See docs/INSTALL-UBUNTU.md, docs/INSTALL-NODE.md, docs/SSO-DELIVERY.md, and docs/MAIL-CONFIGURATION.md for requirements and options. Remove or reinstall the Panel with the root `remove-panel.sh` / `reinstall-panel.sh` scripts.
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \

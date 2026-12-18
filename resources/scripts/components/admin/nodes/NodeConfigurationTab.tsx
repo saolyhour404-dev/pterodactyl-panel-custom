@@ -68,16 +68,43 @@ export default function NodeConfigurationTab() {
         });
     };
 
-    const insecureFlag = token?.allow_insecure ? ' --allow-insecure' : '';
-    const command = token
-        ? `cd /etc/pterodactyl && sudo wings configure --panel-url ${token.panel_url} --token ${token.token} --node ${token.node}${insecureFlag}`
+    const deploy = token as (DeployToken & {
+        name?: string;
+        fqdn?: string;
+        scheme?: string;
+        daemon_port?: number;
+        sftp_port?: number;
+        daemon_base?: string;
+        behind_proxy?: boolean;
+        location_id?: number;
+    }) | null;
+
+    const command = deploy
+        ? [
+              'curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s --',
+              `--panel-url ${deploy.panel_url}`,
+              `--api-key ${deploy.token}`,
+              `--node-id ${deploy.node}`,
+              deploy.name ? `--name "${deploy.name.replace(/"/g, '')}"` : '',
+              deploy.fqdn ? `--fqdn ${deploy.fqdn}` : '',
+              deploy.scheme ? `--scheme ${deploy.scheme}` : '',
+              deploy.daemon_port ? `--daemon-port ${deploy.daemon_port}` : '',
+              deploy.sftp_port ? `--sftp-port ${deploy.sftp_port}` : '',
+              deploy.daemon_base ? `--daemon-base ${deploy.daemon_base}` : '',
+              deploy.location_id ? `--location ${deploy.location_id}` : '',
+              deploy.behind_proxy ? '--behind-proxy' : '',
+              deploy.allow_insecure ? '--allow-insecure' : '',
+          ]
+              .filter(Boolean)
+              .join(' ')
         : '';
 
     return (
         <div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
             <Dialog open={token !== null} title='Auto-deploy command generated' onClose={() => setToken(null)}>
                 <p className='text-sm text-muted-foreground mb-4'>
-                    Run the following command on the target machine to automatically configure Wings for this node.
+                    Run the following command on a fresh target VPS to install Docker + Wings, configure this node
+                    from the Panel, and start the Wings service.
                 </p>
                 <div className='relative'>
                     <CopyOnClick text={command} showInNotification={false}>
@@ -108,8 +135,8 @@ export default function NodeConfigurationTab() {
             <div>
                 <TitledGreyBox title='Auto-Deploy'>
                     <p className='text-sm text-muted-foreground mb-4'>
-                        Generate a custom deployment command that configures Wings on the target server with a single
-                        command.
+                        Generate a one-command installer for a new VPS that installs Wings and configures this node
+                        automatically.
                     </p>
                     <Button
                         color='green'

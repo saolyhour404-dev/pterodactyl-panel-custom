@@ -15,9 +15,27 @@ use Pterodactyl\Http\Controllers\Api\Application\Servers\ServerController;
 use Pterodactyl\Http\Controllers\Api\Application\Servers\ServerDetailsController;
 use Pterodactyl\Http\Controllers\Api\Application\Servers\ServerManagementController;
 use Pterodactyl\Http\Controllers\Api\Application\Servers\StartupController;
+use Pterodactyl\Http\Controllers\Api\Application\Sso\SsoController;
 use Pterodactyl\Http\Controllers\Api\Application\Tags\TagController;
 use Pterodactyl\Http\Controllers\Api\Application\Users\ExternalUserController;
 use Pterodactyl\Http\Controllers\Api\Application\Users\UserController;
+
+/*
+|--------------------------------------------------------------------------
+| SSO Server Delivery Routes
+|--------------------------------------------------------------------------
+|
+| Endpoint: /api/application/sso
+|
+| Used by an external selling/billing website to inspect available resources,
+| auto-provision servers on the best viable node, and create customer login links.
+|
+*/
+Route::prefix('/sso')->group(function (): void {
+    Route::get('/resources', [SsoController::class, 'resources'])->name('api.application.sso.resources');
+    Route::post('/deliver', [SsoController::class, 'deliver'])->name('api.application.sso.deliver');
+    Route::post('/login', [SsoController::class, 'login'])->name('api.application.sso.login');
+});
 
 /*
 |--------------------------------------------------------------------------

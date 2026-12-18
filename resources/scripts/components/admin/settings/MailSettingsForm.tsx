@@ -73,7 +73,7 @@ export default function MailSettingsForm({ settings }: { settings: AdminSettings
                 <div className='rounded-sm border border-border bg-popover px-4 py-3 text-sm text-foreground'>
                     This interface is limited to instances using SMTP as the mail driver. Use{' '}
                     <code>php artisan p:environment:mail</code> to update mail settings, or set{' '}
-                    <code>MAIL_DRIVER=smtp</code> in the environment file.
+                    <code>MAIL_MAILER=smtp</code> in the environment file.
                 </div>
             </TitledGreyBox>
         );

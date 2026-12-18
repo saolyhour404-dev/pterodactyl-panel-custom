@@ -17,6 +17,14 @@ ADMIN_PASSWORD=''
 DB_NAME='panel'
 DB_USER='pterodactyl'
 DB_PASSWORD=''
+MAIL_HOST=''
+MAIL_PORT=''
+MAIL_ENCRYPTION='tls'
+MAIL_USERNAME=''
+MAIL_PASSWORD=''
+MAIL_FROM_ADDRESS=''
+MAIL_FROM_NAME='Pterodactyl Panel'
+SSO_DELIVERY_KEY=''
 STAGE_DIR=''
 SOURCE_DIR=''
 
@@ -79,9 +87,10 @@ automatic HTTPS), then prompts for the root administrator email and password.
 
 Installs this customized Pterodactyl Panel (including its compiled frontend) on a
 fresh Ubuntu server with PHP 8.3, MariaDB, Redis, NGINX, a queue worker, and the
-scheduler. It also creates a default location and a node deployment API key, and prints
-a one-command node installer for new VPS servers. The installer does not install Wings
-on the Panel server itself.
+scheduler. It also creates a default location, a node deployment API key, and an SSO
+server delivery API key, configures SMTP mail (enabling the Admin Mail Configuration
+page), and prints a one-command node installer for new VPS servers. The installer does
+not install Wings on the Panel server itself.
 
 Options:
   --domain HOST            Optional public hostname for the Panel, e.g. panel.example.com.
@@ -112,6 +121,16 @@ Options:
   --db-user USER           Database username. Default: pterodactyl.
   --db-password PASSWORD   Database password. Generated when omitted. Allowed characters
                            are letters, digits, and . _ @ % + = -.
+  --mail-host HOST         SMTP host. Default: smtp.gmail.com when the admin email is a
+                           @gmail.com/@googlemail.com address, otherwise smtp.example.com.
+                           MAIL_MAILER=smtp is always set so Admin -> Settings -> Mail works.
+  --mail-port PORT         SMTP port. Default: 587 for Gmail, otherwise 25.
+  --mail-encryption VALUE  tls, ssl, or none. Default: tls.
+  --mail-username USER     SMTP username. Defaults to the admin email for Gmail hosts.
+  --mail-password PASSWORD SMTP password or Gmail App Password. Can also be set later in
+                           Admin -> Settings -> Mail.
+  --mail-from-address EMAIL From address for outgoing mail. Default: admin email.
+  --mail-from-name NAME    From name. Default: Pterodactyl Panel.
   --install-dir PATH       Install directory. Default: /var/www/pterodactyl.
   -h, --help               Show this help and exit.
 
@@ -145,7 +164,7 @@ while [[ $# -gt 0 ]]; do
     esac
 
     case "$opt" in
-        --domain|--panel-url|--url|--email|--admin-email|--admin-username|--admin-password|--db-name|--db-user|--db-password|--install-dir)
+        --domain|--panel-url|--url|--email|--admin-email|--admin-username|--admin-password|--db-name|--db-user|--db-password|--mail-host|--mail-port|--mail-encryption|--mail-username|--mail-password|--mail-from-address|--mail-from-name|--install-dir)
             if [[ "$inline" -eq 0 ]]; then
                 [[ $# -gt 0 ]] || die "Option $opt requires a value."
                 value=$1
@@ -162,6 +181,13 @@ while [[ $# -gt 0 ]]; do
                 --db-name) DB_NAME=$value ;;
                 --db-user) DB_USER=$value ;;
                 --db-password) DB_PASSWORD=$value ;;
+                --mail-host) MAIL_HOST=$value ;;
+                --mail-port) MAIL_PORT=$value ;;
+                --mail-encryption) MAIL_ENCRYPTION=${value,,}; [[ "$MAIL_ENCRYPTION" == 'none' ]] && MAIL_ENCRYPTION='' ;;
+                --mail-username) MAIL_USERNAME=$value ;;
+                --mail-password) MAIL_PASSWORD=$value ;;
+                --mail-from-address) MAIL_FROM_ADDRESS=$value ;;
+                --mail-from-name) MAIL_FROM_NAME=$value ;;
                 --install-dir) INSTALL_DIR=$value ;;
             esac
             ;;
@@ -262,7 +288,7 @@ detect_public_ipv4() {
 
 TTY_INTERACTIVE=0
 
-if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
+if [[ "$NONINTERACTIVE" -eq 0 ]] && { true < /dev/tty > /dev/tty; } 2>/dev/null; then
     TTY_INTERACTIVE=1
     ensure_foreground_tty
 fi
@@ -371,6 +397,26 @@ email_regex='^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
 
 if [[ -n "$EMAIL" && ! "$EMAIL" =~ $email_regex ]]; then
     die "Invalid --email '$EMAIL'."
+fi
+
+if [[ -n "$MAIL_PORT" && ( ! "$MAIL_PORT" =~ ^[0-9]{1,5}$ || "$MAIL_PORT" -lt 1 || "$MAIL_PORT" -gt 65535 ) ]]; then
+    die "--mail-port must be a port number between 1 and 65535."
+fi
+
+case "$MAIL_ENCRYPTION" in
+    ''|tls|ssl)
+        ;;
+    *)
+        die "--mail-encryption must be tls, ssl, or none."
+        ;;
+esac
+
+if [[ -n "$MAIL_FROM_ADDRESS" && ! "$MAIL_FROM_ADDRESS" =~ $email_regex ]]; then
+    die "Invalid --mail-from-address '$MAIL_FROM_ADDRESS'."
+fi
+
+if [[ "$MAIL_FROM_NAME" == *$'\n'* || "$MAIL_FROM_NAME" == *$'\r'* ]]; then
+    die "--mail-from-name cannot contain newlines."
 fi
 
 if [[ ! "$INSTALL_DIR" =~ ^/[A-Za-z0-9._/-]+$ || "$INSTALL_DIR" == *'/../'* || "$INSTALL_DIR" == *'/..' ]]; then
@@ -569,6 +615,33 @@ if [[ -z "$DB_PASSWORD" ]]; then
     DB_PASSWORD=$(openssl rand -hex 24)
 fi
 
+if [[ -z "$MAIL_HOST" ]]; then
+    case "${ADMIN_EMAIL,,}" in
+        *@gmail.com|*@googlemail.com)
+            MAIL_HOST='smtp.gmail.com'
+            ;;
+        *)
+            MAIL_HOST='smtp.example.com'
+            ;;
+    esac
+fi
+
+if [[ -z "$MAIL_PORT" ]]; then
+    if [[ "$MAIL_HOST" == 'smtp.gmail.com' ]]; then
+        MAIL_PORT=587
+    else
+        MAIL_PORT=25
+    fi
+fi
+
+if [[ -z "$MAIL_USERNAME" && "$MAIL_HOST" == 'smtp.gmail.com' && -n "$ADMIN_EMAIL" ]]; then
+    MAIL_USERNAME=$ADMIN_EMAIL
+fi
+
+if [[ -z "$MAIL_FROM_ADDRESS" ]]; then
+    MAIL_FROM_ADDRESS=$ADMIN_EMAIL
+fi
+
 WANT_SSL=0
 
 if [[ "$SKIP_SSL" -eq 0 ]]; then
@@ -682,12 +755,31 @@ install -d -m 0755 \
 cp "$INSTALL_DIR/.env.example" "$INSTALL_DIR/.env"
 
 set_env() {
-    local key=$1 value=$2 file=$3
+    local key=$1 value=$2 file=$3 escaped
+
+    escaped=${value//\\/\\\\}
+    escaped=${escaped//&/\\&}
+    escaped=${escaped//|/\\|}
 
     if grep -q "^${key}=" "$file"; then
-        sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+        sed -i "s|^${key}=.*|${key}=${escaped}|" "$file"
     else
         printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+set_env_quoted() {
+    local key=$1 value=$2 file=$3 escaped dotenv_value
+
+    dotenv_value=${value//\\/\\\\}
+    dotenv_value=${dotenv_value//\"/\\\"}
+    escaped=${dotenv_value//&/\\&}
+    escaped=${escaped//|/\\|}
+
+    if grep -q "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=\"${escaped}\"|" "$file"
+    else
+        printf '%s="%s"\n' "$key" "$dotenv_value" >> "$file"
     fi
 }
 
@@ -709,7 +801,14 @@ set_env REDIS_HOST 127.0.0.1 "$INSTALL_DIR/.env"
 set_env REDIS_PORT 6379 "$INSTALL_DIR/.env"
 set_env REDIS_PASSWORD null "$INSTALL_DIR/.env"
 set_env HASHIDS_SALT "$(openssl rand -hex 32)" "$INSTALL_DIR/.env"
-set_env MAIL_MAILER log "$INSTALL_DIR/.env"
+set_env MAIL_MAILER smtp "$INSTALL_DIR/.env"
+set_env MAIL_HOST "$MAIL_HOST" "$INSTALL_DIR/.env"
+set_env MAIL_PORT "$MAIL_PORT" "$INSTALL_DIR/.env"
+set_env MAIL_ENCRYPTION "$MAIL_ENCRYPTION" "$INSTALL_DIR/.env"
+set_env MAIL_USERNAME "$MAIL_USERNAME" "$INSTALL_DIR/.env"
+set_env_quoted MAIL_PASSWORD "$MAIL_PASSWORD" "$INSTALL_DIR/.env"
+set_env MAIL_FROM_ADDRESS "$MAIL_FROM_ADDRESS" "$INSTALL_DIR/.env"
+set_env_quoted MAIL_FROM_NAME "$MAIL_FROM_NAME" "$INSTALL_DIR/.env"
 set_env PTERODACTYL_TELEMETRY_ENABLED true "$INSTALL_DIR/.env"
 
 cd "$INSTALL_DIR"
@@ -745,6 +844,14 @@ DEPLOY_KEY=$("$PHP_BIN" artisan p:node:deploy-key --memo='Automated node deploym
 if [[ "$DEPLOY_KEY" != ptla_* ]]; then
     DEPLOY_KEY=''
     warn 'The node deployment API key could not be created automatically. Create an Application API key with nodes, allocations, and locations read/write permissions in the admin area.'
+fi
+
+log 'Creating the SSO delivery API key...'
+SSO_DELIVERY_KEY=$("$PHP_BIN" artisan p:sso:key --memo='Automated SSO server delivery key' --no-interaction 2>/dev/null | tr -d '\r' | tail -n 1 || true)
+
+if [[ "$SSO_DELIVERY_KEY" != ptla_* ]]; then
+    SSO_DELIVERY_KEY=''
+    warn 'The SSO delivery API key could not be created automatically. Run php artisan p:sso:key on the Panel server or create an Application API key in the admin area.'
 fi
 
 log 'Configuring NGINX...'
@@ -895,7 +1002,19 @@ Database name: $DB_NAME
 Database user: $DB_USER
 Database password: $DB_PASSWORD
 Redis: 127.0.0.1:6379
+Mail driver: smtp
+Mail SMTP host: $MAIL_HOST
+Mail SMTP port: $MAIL_PORT
+Mail SMTP encryption: $MAIL_ENCRYPTION
+Mail SMTP username: $MAIL_USERNAME
+Mail SMTP password: $MAIL_PASSWORD
+Mail from address: $MAIL_FROM_ADDRESS
+Mail from name: $MAIL_FROM_NAME
 Node deployment API key: ${DEPLOY_KEY:-not created}
+SSO delivery API key: ${SSO_DELIVERY_KEY:-not created}
+SSO deliver endpoint: $FINAL_URL/api/application/sso/deliver
+SSO resources endpoint: $FINAL_URL/api/application/sso/resources
+SSO login endpoint: $FINAL_URL/api/application/sso/login
 EOF
 chmod 600 "$CREDENTIAL_FILE"
 umask 022
@@ -929,7 +1048,12 @@ cat <<EOF
  Database user:         $DB_USER
  Database password:     $DB_PASSWORD
  Redis:                 127.0.0.1:6379
+ Mail driver:           smtp ($MAIL_HOST:$MAIL_PORT, from $MAIL_FROM_ADDRESS)
  Node deploy API key:   ${DEPLOY_KEY:-not created}
+ SSO delivery API key:  ${SSO_DELIVERY_KEY:-not created}
+ SSO deliver endpoint:  $FINAL_URL/api/application/sso/deliver
+ SSO resources endpoint:$FINAL_URL/api/application/sso/resources
+ SSO login endpoint:    $FINAL_URL/api/application/sso/login
 
  Install directory:     $INSTALL_DIR
  PHP version:           8.3
@@ -950,9 +1074,10 @@ Next steps:
   1. Open $FINAL_URL and sign in with the administrator account above.
   2. Change the administrator password and delete $CREDENTIAL_FILE after saving it.
   3. Back up the APP_KEY in $INSTALL_DIR/.env; losing it makes encrypted data unrecoverable.
-  4. Configure SMTP mail in Admin settings or in .env (mail currently logs instead of sending).
+  4. SMTP mail is enabled in Admin -> Settings -> Mail. For Gmail, enter your 16-character App Password (docs/MAIL-CONFIGURATION.md).
   5. If a firewall is enabled, allow web traffic: sudo ufw allow 'Nginx Full'.
   6. Run the node command above on each new game-server VPS; see docs/INSTALL-NODE.md.
+  7. Connect your selling website to the SSO delivery API using docs/SSO-DELIVERY.md.
 EOF
 
 exit 0

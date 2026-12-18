@@ -28,6 +28,14 @@ class DeployTokenController extends AdminApiController
         'token' => 'ptla_1234567890abcdef',
         'panel_url' => 'https://panel.example.com',
         'allow_insecure' => false,
+        'name' => 'Node 1',
+        'fqdn' => 'node.example.com',
+        'scheme' => 'https',
+        'daemon_port' => 8080,
+        'sftp_port' => 2022,
+        'daemon_base' => '/var/lib/pterodactyl/volumes',
+        'behind_proxy' => false,
+        'location_id' => 1,
     ];
 
     /**
@@ -69,6 +77,14 @@ class DeployTokenController extends AdminApiController
             'token' => $key->identifier.$token,
             'panel_url' => config('app.url'),
             'allow_insecure' => config('app.debug'),
+            'name' => $node->name,
+            'fqdn' => $node->fqdn,
+            'scheme' => $node->scheme,
+            'daemon_port' => $node->daemonListen,
+            'sftp_port' => $node->daemonSFTP,
+            'daemon_base' => $node->daemonBase,
+            'behind_proxy' => (bool) $node->behind_proxy,
+            'location_id' => $node->location_id,
         ]);
     }
 }

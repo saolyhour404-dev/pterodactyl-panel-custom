@@ -95,7 +95,9 @@ To view the underlying installer options:
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --help
 ```
 
-At the end, the installer prints the complete details: Panel URL and HTTPS status, certificate email, administrator email/username/password, database host/name/user/password, Redis address, node deployment API key, install directory, PHP version, queue worker, scheduler, and the credentials file path. It also prints a ready-to-run one-command node installer (see [INSTALL-NODE.md](INSTALL-NODE.md)) that registers a new node in this Panel and sets up Wings on a new Ubuntu/Debian VPS. The same credentials and node deployment key are saved to `/root/pterodactyl-install-credentials.txt` with mode `600`.
+At the end, the installer prints the complete details: Panel URL and HTTPS status, certificate email, administrator email/username/password, database host/name/user/password, Redis address, SMTP mail summary, node deployment API key, SSO delivery API key and endpoints, install directory, PHP version, queue worker, scheduler, and the credentials file path. It also prints a ready-to-run one-command node installer (see [INSTALL-NODE.md](INSTALL-NODE.md)) that registers a new node in this Panel and sets up Wings on a new Ubuntu/Debian VPS. The same credentials and keys are saved to `/root/pterodactyl-install-credentials.txt` with mode `600`.
+
+For selling-website server delivery see [SSO-DELIVERY.md](SSO-DELIVERY.md). For Gmail/custom SMTP setup see [MAIL-CONFIGURATION.md](MAIL-CONFIGURATION.md). To remove or reinstall the Panel see the root `remove-panel.sh` and `reinstall-panel.sh` scripts (commands in the main README).
 
 ## What the installer does
 
@@ -104,7 +106,7 @@ At the end, the installer prints the complete details: Panel URL and HTTPS statu
 3. Creates the Panel database and a dedicated database user with generated credentials.
 4. Copies the bundled Panel source (including `public/assets`) to `/var/www/pterodactyl`.
 5. Writes a production `.env` using MariaDB and Redis, installs PHP dependencies with Composer, generates `APP_KEY`, runs `migrate --seed --force`, and creates the first root administrator from the email and password entered at the terminal (or the supplied flags/defaults).
-6. Creates a default location and a node deployment Application API key (nodes, allocations, and locations read/write) used by the one-command node installer.
+6. Creates a default location, a node deployment Application API key (nodes, allocations, and locations read/write) used by the one-command node installer, and an SSO delivery API key used by the `/api/application/sso` selling-website endpoints.
 7. Configures NGINX for the supplied panel URL and, for a hostname unless `--skip-ssl`/`http://` is used, requests a Let's Encrypt certificate and redirects HTTP to HTTPS.
 8. Installs `pteroq.service` for the queue worker and `/etc/cron.d/pterodactyl` for the scheduler.
 9. Writes the generated credentials and node deployment key to `/root/pterodactyl-install-credentials.txt` (`chmod 600`) and prints all administrator, database, and node deployment details once.
@@ -127,7 +129,7 @@ With no flags it auto-detects the server's public IPv4 over HTTP and prompts for
 - Open the URL printed at the end of the installer and sign in with the root administrator credentials.
 - Save the generated password and then delete `/root/pterodactyl-install-credentials.txt`.
 - Back up `APP_KEY` from `/var/www/pterodactyl/.env` separately from the database. Losing it makes encrypted panel data unrecoverable.
-- Mail defaults to the `log` mailer in the installer-generated `.env`. Configure SMTP in the admin settings (the settings editor is enabled) or in `.env`.
+- Mail uses `MAIL_MAILER=smtp` by default so **Admin → Settings → Mail** is editable. For Gmail, use `smtp.gmail.com`, port `587`, TLS, your Gmail address, and a 16-character Google App Password; details and CLI/`.env` options are in [MAIL-CONFIGURATION.md](MAIL-CONFIGURATION.md). You can also pass `--mail-host`, `--mail-port`, `--mail-encryption`, `--mail-username`, `--mail-password`, `--mail-from-address`, and `--mail-from-name` during installation.
 - To use customized egg banners, open **Admin → Eggs → Configuration → Default Banner Image URL** and enter a direct `http(s)` image URL. Override one server at **Admin → Servers → Details → Dashboard Banner Image URL**.
 - Open **Admin → Servers → Console** to view recent console output and send commands to a running server.
 

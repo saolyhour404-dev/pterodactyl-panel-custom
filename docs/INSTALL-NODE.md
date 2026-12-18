@@ -34,6 +34,19 @@ With no extra flags, the installer:
 
 The final output prints the node ID, name, location ID, connection address, limits, allocations, and service status.
 
+## Install from the Panel Generate Token button (existing Panel node)
+
+If you already created the node in the Panel UI, open **Admin → Nodes → the node → Configuration** and click **Generate Token**. The Panel now generates a complete one-command installer for a fresh VPS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
+  --panel-url https://panel.example.com --api-key ptla_... --node-id 1 \
+  --name "Node 1" --fqdn node.example.com --scheme https --daemon-port 8080 --sftp-port 2022 \
+  --daemon-base /var/lib/pterodactyl/volumes --location 1
+```
+
+Run it on the new VPS just like the new-node command above. It installs Docker + Wings, writes the node configuration from the Panel, and starts `wings.service`. Because the Generate Token key only has node permissions, it may not be able to add allocations automatically; if so, add allocations for the node under **Admin → Nodes → Allocation** (ports `25565-25600` are opened in UFW by default if allocations are created). The generated command also includes `--allow-insecure` automatically when the Panel uses debug mode.
+
 ## Node with a custom domain and automatic HTTPS
 
 When the Panel uses HTTPS, give the node its own domain and point its DNS A/AAAA record at the new VPS before running the command:

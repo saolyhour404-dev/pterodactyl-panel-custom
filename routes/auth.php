@@ -7,6 +7,7 @@ use Pterodactyl\Http\Controllers\Auth\ForgotPasswordController;
 use Pterodactyl\Http\Controllers\Auth\LoginCheckpointController;
 use Pterodactyl\Http\Controllers\Auth\LoginController;
 use Pterodactyl\Http\Controllers\Auth\ResetPasswordController;
+use Pterodactyl\Http\Controllers\Auth\SsoLoginController;
 
 /*
 |--------------------------------------------------------------------------
@@ -22,6 +23,13 @@ use Pterodactyl\Http\Controllers\Auth\ResetPasswordController;
 Route::get('/login', [LoginController::class, 'index'])->name('auth.login');
 Route::get('/password', [LoginController::class, 'index'])->name('auth.forgot-password');
 Route::get('/password/reset/{token}', [LoginController::class, 'index'])->name('auth.reset');
+
+// Single-use, short-lived browser login links created by the SSO delivery API.
+// Remove the guest middleware so a link can also switch the active account.
+Route::get('/sso/{token}', SsoLoginController::class)
+    ->withoutMiddleware('guest')
+    ->where('token', '[A-Za-z0-9]{20,128}')
+    ->name('auth.sso');
 
 // Apply a throttle to authentication action endpoints, in addition to the
 // recaptcha endpoints to slow down manual attack spammers even more. 🤷‍

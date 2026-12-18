@@ -85,6 +85,48 @@ first/default location, RAM/disk limits, ports `25565-25600`. For a node with a 
 append `--fqdn node.example.com` (point its DNS A/AAAA record at the new VPS first). See the
 [node installation guide](docs/INSTALL-NODE.md) for options and requirements.
 
+Existing Panel nodes can also use **Admin → Nodes → Configuration → Generate Token**: the generated command now installs
+Docker + Wings on a fresh VPS and configures that exact node in one command.
+
+## SSO server delivery API (selling website integration)
+
+For a selling/billing website, the Panel includes SSO delivery endpoints under `/api/application/sso`:
+
+- `GET /api/application/sso/resources` — list available RAM/disk per node, locations, and eggs.
+- `POST /api/application/sso/deliver` — send customer email, `ram`, `cpu`, `ssd`/disk, and `egg`; the Panel automatically
+  finds/creates the user, selects a viable node with enough available RAM/disk and egg compatibility, creates the server
+  with a free allocation, and returns the server details plus a single-use SSO login URL for the customer.
+- `POST /api/application/sso/login` — create an SSO login link for an existing customer/server.
+
+The installer prints an **SSO delivery API key** and endpoint URLs in its final summary. See
+[docs/SSO-DELIVERY.md](docs/SSO-DELIVERY.md) for request/response examples and integration details.
+
+## Custom mail / SMTP (Gmail) configuration
+
+`MAIL_MAILER=smtp` is enabled by default so **Admin → Settings → Mail** is editable, and the installer accepts
+`--mail-host`, `--mail-port`, `--mail-encryption`, `--mail-username`, `--mail-password`, `--mail-from-address`, and
+`--mail-from-name` flags. When the admin email is a `@gmail.com` address those defaults point at `smtp.gmail.com:587`
+with TLS; add your 16-character Google App Password in the admin Mail page or via flags. See
+[docs/MAIL-CONFIGURATION.md](docs/MAIL-CONFIGURATION.md) for Gmail steps, `php artisan p:environment:mail`, and
+troubleshooting.
+
+## Delete / reinstall the Panel
+
+One-command removal (stops/removes Panel services, NGINX site, database, Redis cache, files, and credentials):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/remove-panel.sh | sudo bash -s -- --yes
+```
+
+One-command reinstall (removes the existing Panel and runs the installer again):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/reinstall-panel.sh | sudo bash -s -- --yes --panel-url https://panel.example.com
+```
+
+Both are destructive and permanently delete the existing Panel database/files. Remove extra system packages too by
+passing `--purge` to `remove-panel.sh` (optional).
+
 ## Sponsors
 
 I would like to extend my sincere thanks to the following sponsors for helping fund Pterodactyl's development.
