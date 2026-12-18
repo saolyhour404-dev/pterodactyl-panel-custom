@@ -1021,8 +1021,10 @@ umask 022
 
 if [[ -n "$DEPLOY_KEY" ]]; then
     NODE_DEPLOY_COMMAND="curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --panel-url $FINAL_URL --api-key $DEPLOY_KEY"
+    NODE_DEPLOY_DOMAIN_COMMAND="$NODE_DEPLOY_COMMAND --domain node.example.com"
 else
     NODE_DEPLOY_COMMAND='Create an Application API key in Admin -> Application API (nodes, allocations, locations read/write), then run install-node.sh with --panel-url and --api-key.'
+    NODE_DEPLOY_DOMAIN_COMMAND=$NODE_DEPLOY_COMMAND
 fi
 
 HTTP_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -H "Host: $DOMAIN" http://127.0.0.1/ || true)
@@ -1066,9 +1068,13 @@ Create a node on a new Ubuntu/Debian VPS with one command (creates the node in
 the Panel, installs Docker + Wings, configures it, adds allocations, and starts it):
   $NODE_DEPLOY_COMMAND
 
-Node command defaults: auto-detected public IPv4 (HTTP), first/default location,
-detected RAM/disk limits, ports 25565-25600. For a node domain with automatic HTTPS,
-append: --fqdn node.example.com
+When run in a terminal, that command prompts for the node domain or IP; press Enter to
+use the detected public IPv4 default (HTTP), or type a node domain such as
+node.example.com for automatic Let's Encrypt HTTPS. You can also pass the domain in the
+same one command:
+  $NODE_DEPLOY_DOMAIN_COMMAND
+
+Node command defaults: first/default location, detected RAM/disk limits, ports 25565-25600.
 
 Next steps:
   1. Open $FINAL_URL and sign in with the administrator account above.

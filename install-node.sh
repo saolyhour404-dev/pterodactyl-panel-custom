@@ -30,6 +30,8 @@ FORCE_SSL=0
 BEHIND_PROXY=0
 SKIP_ALLOCATIONS=0
 ALLOW_INSECURE=0
+NONINTERACTIVE=0
+TTY_INTERACTIVE=0
 ALLOCATION_SKIP_LABEL=''
 NODE_ID_OVERRIDE="${NODE_ID:-}"
 TMP_DIR=''
@@ -49,15 +51,46 @@ cleanup() {
 trap cleanup EXIT
 trap 'printf "\n\033[1;31mError:\033[0m command failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
+ensure_foreground_tty() {
+    local current_group='' foreground_group=''
+
+    current_group=$(ps -o pgid= -p "$$" 2>/dev/null | tr -d '[:space:]' || true)
+    foreground_group=$(ps -o tpgid= -p "$$" 2>/dev/null | tr -d '[:space:]' || true)
+
+    [[ -n "$current_group" && -n "$foreground_group" && "$current_group" != "$foreground_group" ]] || return 0
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import os, signal, sys
+try:
+    fd = os.open("/dev/tty", os.O_RDWR)
+    signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+    os.tcsetpgrp(fd, int(sys.argv[1]))
+    os.close(fd)
+except Exception:
+    pass' "$current_group" 2>/dev/null || true
+    elif command -v perl >/dev/null 2>&1; then
+        perl -MPOSIX -e '
+            my ($pgrp) = @ARGV;
+            open(my $tty, "+<", "/dev/tty") or exit 0;
+            $SIG{TTOU} = "IGNORE";
+            POSIX::tcsetpgrp($tty, $pgrp);
+        ' "$current_group" 2>/dev/null || true
+    fi
+}
+
 usage() {
     cat <<'EOF'
 Usage:
-  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --panel-url https://panel.example.com --api-key ptla_xxx
+  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --panel-url https://panel.example.com --api-key ptla_xxx --domain node.example.com
 
 Installs Pterodactyl Wings on a fresh Ubuntu 22.04/24.04/26.04 or Debian 12/13 VPS
 and registers it as a new node in the Panel in one command. It installs Docker and
 Wings, creates/selects a location, creates the node through the Panel Application API,
 writes /etc/pterodactyl/config.yml, adds allocations, and enables the wings service.
+When --domain is a hostname, DNS should point it at this VPS and port 80 must be open so
+Wings gets an automatic Let's Encrypt HTTPS certificate. Without --domain/--fqdn, an
+interactive terminal asks for the node domain or IP (press Enter to use the detected
+public IPv4 default over HTTP); --non-interactive skips the prompt and uses the default.
 For a node already created in the Panel UI, use the complete install-node command shown
 by Admin -> Nodes -> Configuration -> Generate Token for that node (or pass --node-id).
 
@@ -72,15 +105,17 @@ Required:
 Node defaults and optional settings:
   --name NAME              Node name in the Panel. Default: this server's hostname.
   --description TEXT       Node description.
-  --fqdn HOST, --domain HOST
-                           Node hostname/IP used by the Panel and browsers to reach Wings.
-                           Default: this server's detected public IPv4 (HTTP). Use a domain
-                           such as node.example.com (DNS A record pointing here) for
-                           automatic Let's Encrypt HTTPS when the Panel uses HTTPS.
-  --ssl, --https           Force HTTPS for Wings. Requires a domain --fqdn and obtains a
+  --domain HOST, --fqdn HOST
+                           Node domain or IP used by the Panel and browsers to reach Wings.
+                           Example: --domain node.example.com gives automatic Let's Encrypt
+                           HTTPS (point its DNS A/AAAA record at this VPS first and allow
+                           port 80). When omitted interactively, the installer prompts for a
+                           domain or IP and pressing Enter uses the detected public IPv4
+                           over HTTP. Also accepts http://host or https://host URLs.
+  --ssl, --https           Force HTTPS for Wings. Requires a domain --domain and obtains a
                            Let's Encrypt certificate with Certbot (port 80 must be reachable).
   --skip-ssl, --http       Use HTTP for Wings even with a domain name.
-  --email EMAIL            Let's Encrypt contact email for --fqdn HTTPS. Default: admin@<fqdn>.
+  --email EMAIL            Let's Encrypt contact email for --domain HTTPS. Default: admin@<domain>.
   --location ID            Existing location ID to place the node in. Default: first location,
                            or create the location below when none exists.
   --location-short NAME    Location short name created when needed. Default: default.
@@ -101,6 +136,8 @@ Node defaults and optional settings:
   --behind-proxy           Mark the node as behind a proxy in the Panel.
   --allow-insecure         Skip TLS certificate verification when contacting the Panel
                            API (for panels with self-signed certificates / debug mode).
+  --non-interactive        Do not prompt for a node domain/IP; use --domain/--fqdn or the
+                           detected public IPv4 default.
   --node-id ID             Use an existing Panel node ID instead of creating a new node.
                            The Panel node Configuration tab Generate Token command includes
                            this automatically; useful to finish a retry after a partial failure.
@@ -187,6 +224,10 @@ while [[ $# -gt 0 ]]; do
         --allow-insecure)
             [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
             ALLOW_INSECURE=1
+            ;;
+        --non-interactive)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            NONINTERACTIVE=1
             ;;
         *)
             die "Unknown option: $opt. Run with --help for usage."
@@ -411,17 +452,72 @@ detect_public_ipv4() {
     return 1
 }
 
+if [[ "$NONINTERACTIVE" -eq 0 ]] && { true < /dev/tty > /dev/tty; } 2>/dev/null; then
+    TTY_INTERACTIVE=1
+    ensure_foreground_tty
+fi
+
 if [[ -z "$NODE_FQDN" || ( -z "$ALLOCATION_IP" && "$SKIP_ALLOCATIONS" -eq 0 ) ]]; then
     log 'Detecting this server public IPv4 address...'
     DETECTED_IP=$(detect_public_ipv4 || true)
 fi
 
 if [[ -z "$NODE_FQDN" ]]; then
-    if [[ -z "$DETECTED_IP" ]]; then
-        die "Could not detect this server's public IPv4 address. Pass --fqdn node.example.com or --fqdn <server-ip>."
-    fi
+    if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
+        while true; do
+            node_address_answer=''
 
-    NODE_FQDN=$DETECTED_IP
+            if [[ -n "$DETECTED_IP" ]]; then
+                printf '\nNode domain or IP [%s] (or type node.example.com for automatic HTTPS): ' "$DETECTED_IP" > /dev/tty
+            else
+                printf '\nNode domain or IP (e.g. node.example.com): ' > /dev/tty
+            fi
+
+            IFS= read -r node_address_answer < /dev/tty || node_address_answer=''
+            node_address_answer=$(printf '%s' "$node_address_answer" | tr -d '[:space:]')
+
+            if [[ -z "$node_address_answer" ]]; then
+                if [[ -n "$DETECTED_IP" ]]; then
+                    NODE_FQDN=$DETECTED_IP
+                    break
+                fi
+
+                printf 'Please enter a node domain name or IP address.\n' > /dev/tty
+                continue
+            fi
+
+            if [[ "$node_address_answer" =~ ^http:// ]]; then
+                if [[ "$FORCE_SSL" -eq 1 ]]; then
+                    printf 'Cannot use http:// because --ssl/--https was supplied. Enter a domain for HTTPS.\n' > /dev/tty
+                    continue
+                fi
+                SKIP_SSL=1
+                NODE_FQDN=${node_address_answer#http://}
+            elif [[ "$node_address_answer" =~ ^https:// ]]; then
+                if [[ "$SKIP_SSL" -eq 1 ]]; then
+                    printf 'Cannot use https:// because --skip-ssl/--http was supplied. Enter a domain or IP for HTTP.\n' > /dev/tty
+                    continue
+                fi
+                FORCE_SSL=1
+                NODE_FQDN=${node_address_answer#https://}
+            else
+                NODE_FQDN=$node_address_answer
+            fi
+
+            NODE_FQDN=${NODE_FQDN%/}
+            if [[ -z "$NODE_FQDN" ]]; then
+                printf 'Please enter a valid node domain name or IP address.\n' > /dev/tty
+                continue
+            fi
+            break
+        done
+    else
+        if [[ -z "$DETECTED_IP" ]]; then
+            die "Could not detect this server's public IPv4 address. Pass --domain node.example.com or --domain <server-ip>."
+        fi
+
+        NODE_FQDN=$DETECTED_IP
+    fi
 fi
 
 NODE_FQDN=${NODE_FQDN,,}
@@ -469,11 +565,11 @@ case "$NODE_SCHEME" in
 esac
 
 if [[ "$NODE_SCHEME" == 'https' && "$is_ip_or_localhost" -eq 1 ]]; then
-    die "HTTPS for Wings requires a domain name, not '$NODE_FQDN'. Pass --fqdn node.example.com (with DNS pointed here), or use --skip-ssl for HTTP."
+    die "HTTPS for Wings requires a domain name, not '$NODE_FQDN'. Pass --domain node.example.com (with DNS pointed here), or use --skip-ssl for HTTP."
 fi
 
 if [[ "$PANEL_SCHEME" == 'https' && "$NODE_SCHEME" != 'https' ]]; then
-    warn "The Panel uses HTTPS but this node will use HTTP ($NODE_SCHEME://$NODE_FQDN:$DAEMON_PORT). Browser server consoles will be blocked as mixed content. Use a node domain with --fqdn node.example.com for automatic HTTPS."
+    warn "The Panel uses HTTPS but this node will use HTTP ($NODE_SCHEME://$NODE_FQDN:$DAEMON_PORT). Browser server consoles will be blocked as mixed content. Use a node domain with --domain node.example.com for automatic HTTPS."
 fi
 
 if [[ "$NODE_SCHEME" == 'https' ]]; then

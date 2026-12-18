@@ -81,9 +81,18 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
 
 This single command registers a new node in the Panel, installs Docker and Wings, creates the node configuration,
 adds default allocations (`25565-25600`), and starts `wings.service`. Defaults are auto-detected: public IPv4 (HTTP),
-first/default location, RAM/disk limits, ports `25565-25600`. For a node with a domain and automatic Let's Encrypt HTTPS,
-append `--fqdn node.example.com` (point its DNS A/AAAA record at the new VPS first). See the
-[node installation guide](docs/INSTALL-NODE.md) for options and requirements.
+first/default location, RAM/disk limits, ports `25565-25600`. When run in a terminal, it prompts for the node domain or
+IP — press Enter to keep the detected public IPv4 default (HTTP), or type e.g. `node.example.com` for automatic Let's
+Encrypt HTTPS. You can also pass the domain in the same one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
+  --panel-url https://panel.example.com --api-key ptla_your_deploy_key --domain node.example.com
+```
+
+Point `node.example.com` DNS at the new VPS first and allow port 80 for certificate issuance. `--fqdn` is an alias for
+`--domain`, and `--non-interactive` skips the prompt. See the [node installation guide](docs/INSTALL-NODE.md) for options
+and requirements.
 
 Existing Panel nodes can also use **Admin → Nodes → Configuration → Generate Token**: the generated command now installs
 Docker + Wings on a fresh VPS and configures that exact node in one command.

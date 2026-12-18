@@ -86,7 +86,7 @@ export default function NodeConfigurationTab() {
               `--api-key ${deploy.token}`,
               `--node-id ${deploy.node}`,
               deploy.name ? `--name "${deploy.name.replace(/"/g, '')}"` : '',
-              deploy.fqdn ? `--fqdn ${deploy.fqdn}` : '',
+              deploy.fqdn ? `--domain ${deploy.fqdn}` : '',
               deploy.scheme ? `--scheme ${deploy.scheme}` : '',
               deploy.daemon_port ? `--daemon-port ${deploy.daemon_port}` : '',
               deploy.sftp_port ? `--sftp-port ${deploy.sftp_port}` : '',

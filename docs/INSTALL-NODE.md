@@ -22,6 +22,8 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
   --panel-url https://panel.example.com --api-key ptla_your_deploy_key
 ```
 
+When run in a terminal without `--domain`, the installer also asks for the **Node domain or IP** (press Enter to keep the detected public IPv4 default over HTTP, or type e.g. `node.example.com` for automatic HTTPS). Pass `--non-interactive` to skip that prompt and use the detected default.
+
 With no extra flags, the installer:
 
 1. Installs required packages and Docker.
@@ -41,7 +43,7 @@ If you already created the node in the Panel UI, open **Admin → Nodes → the 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
   --panel-url https://panel.example.com --api-key ptla_... --node-id 1 \
-  --name "Node 1" --fqdn node.example.com --scheme https --daemon-port 8080 --sftp-port 2022 \
+  --name "Node 1" --domain node.example.com --scheme https --daemon-port 8080 --sftp-port 2022 \
   --daemon-base /var/lib/pterodactyl/volumes --location 1
 ```
 
@@ -54,18 +56,19 @@ When the Panel uses HTTPS, give the node its own domain and point its DNS A/AAAA
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
   --panel-url https://panel.example.com --api-key ptla_your_deploy_key \
-  --fqdn node.example.com \
+  --domain node.example.com \
   --name "Node 1"
 ```
 
-Because `--fqdn node.example.com` is a hostname, Wings uses HTTPS automatically: the installer runs Certbot (`certonly --standalone`) to obtain `/etc/letsencrypt/live/node.example.com/`, creates the node in the Panel with scheme `https`, and Wings serves its API on `https://node.example.com:8080`. Port 80 must be reachable during certificate issuance.
+Because `--domain node.example.com` is a hostname, Wings uses HTTPS automatically: the installer runs Certbot (`certonly --standalone`) to obtain `/etc/letsencrypt/live/node.example.com/`, creates the node in the Panel with scheme `https`, and Wings serves its API on `https://node.example.com:8080`. Port 80 must be reachable during certificate issuance. `--fqdn` is accepted as an alias for `--domain`.
 
 Useful related options:
 
-- `--email you@example.com` — Let's Encrypt contact email (defaults to `admin@<fqdn>`).
+- `--email you@example.com` — Let's Encrypt contact email (defaults to `admin@<domain>`).
 - `--skip-ssl` / `--http` — force HTTP for Wings, even with a hostname.
-- `--ssl` / `--https` — force HTTPS (requires a domain `--fqdn`, not an IP).
-- IP-based node defaults to HTTP; pass `--skip-ssl` explicitly if the IP is not a public domain. Pass `--fqdn <server-public-ip>` or rely on auto-detection to use the detected public IPv4.
+- `--ssl` / `--https` — force HTTPS (requires a domain `--domain`, not an IP).
+- `--non-interactive` — skip the interactive node domain/IP prompt; use `--domain` or the detected public IPv4 default.
+- IP-based node defaults to HTTP; pass `--skip-ssl` explicitly if the IP is not a public domain. Pass `--domain <server-public-ip>` or rely on auto-detection to use the detected public IPv4.
 
 ## Common options
 
@@ -76,7 +79,7 @@ Run with `--help` for the full list.
 | `--panel-url URL` | required | Panel URL, e.g. `https://panel.example.com` or `http://203.0.113.10`. |
 | `--api-key TOKEN` | required | Application API key with nodes, allocations, and locations read/write (or `PANEL_API_KEY` env var). |
 | `--name NAME` | server hostname | Node name shown in the Panel. |
-| `--fqdn HOST` / `--domain HOST` | detected public IPv4 | Node hostname or IP used by the Panel/browsers to reach Wings. |
+| `--domain HOST` / `--fqdn HOST` | prompted if terminal, otherwise detected public IPv4 | Node domain or IP used by the Panel/browsers to reach Wings; a domain enables automatic Let's Encrypt HTTPS. |
 | `--location ID` | first location or creates `default` | Existing location ID for the node. |
 | `--memory MB` | detected total RAM | Node memory limit in MB. |
 | `--disk MB` | detected root filesystem size | Node disk limit in MB. |
@@ -96,7 +99,7 @@ Environment variables are also supported for automation: `PANEL_URL`, `PANEL_API
 
 ## Notes and troubleshooting
 
-- **Default HTTP node with an HTTPS Panel:** the console will be blocked as mixed content. Use a node domain with `--fqdn node.example.com` so Wings uses HTTPS.
+- **Default HTTP node with an HTTPS Panel:** the console will be blocked as mixed content. Use a node domain with `--domain node.example.com` so Wings uses HTTPS.
 - **Certificate fails:** confirm the node domain’s DNS A/AAAA record points to this VPS and port 80 is open, then rerun the same command. If you created the node already, rerun with `--node-id <id>` or delete the node in the Panel and run again.
 - **Partial failure / retry:** if node creation succeeded but a later step failed, rerun with `--node-id <created node id>` (and `--no-allocations` if allocations already exist) to finish configuring Wings without creating a duplicate node. Allocations are idempotent.
 - **Wings failed to start:** check `journalctl -u wings -n 100 --no-pager` or `systemctl status wings`. The common causes are an HTTPS certificate missing at `/etc/letsencrypt/live/<fqdn>/`, port `8080`/`2022` already in use, or Docker not running.
