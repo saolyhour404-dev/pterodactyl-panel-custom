@@ -45,9 +45,17 @@ class DeployTokenController extends AdminApiController
     #[ScribeResponse(self::DEPLOY_TOKEN_EXAMPLE, description: 'Deploy token returned.')]
     public function __invoke(DeployTokenRequest $request, CreatesApiKeys $keyCreator, Node $node): JsonResponse
     {
+        $writable = [
+            AdminAcl::RESOURCE_NODES,
+            AdminAcl::RESOURCE_ALLOCATIONS,
+            AdminAcl::RESOURCE_LOCATIONS,
+        ];
+
         $permissions = [];
         foreach (AdminAcl::getResourceList() as $resource) {
-            $permissions[AdminAcl::COLUMN_IDENTIFIER.$resource] = $resource === AdminAcl::RESOURCE_NODES ? AdminAcl::READ | AdminAcl::WRITE : AdminAcl::NONE;
+            $permissions[AdminAcl::COLUMN_IDENTIFIER.$resource] = in_array($resource, $writable, true)
+                ? AdminAcl::READ | AdminAcl::WRITE
+                : AdminAcl::NONE;
         }
 
         $key = ApiKey::query()

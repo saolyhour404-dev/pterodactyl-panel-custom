@@ -96,6 +96,14 @@ except Exception:
     fi
 }
 
+port_is_listening() {
+    local port=$1 hex
+
+    hex=$(printf ':%04X' "$port")
+    awk -v suffix="$hex" 'NR > 1 && toupper($4) == "0A" && toupper($2) ~ (suffix "$") { found = 1 } END { exit !found }' \
+        /proc/net/tcp /proc/net/tcp6 2>/dev/null
+}
+
 usage() {
     cat <<'EOF'
 Usage:
@@ -645,6 +653,31 @@ fi
 
 if [[ "$BEHIND_PROXY" -eq 1 && "$NODE_SCHEME" == 'https' ]]; then
     warn "--behind-proxy is set; Wings will listen over HTTP and expects your proxy to terminate HTTPS. The Panel node configuration disables Wings SSL when behind_proxy is enabled."
+fi
+
+# Stop an older Wings service so it does not hold the configured daemon port while
+# we check for conflicts. If another service owns the port, switch to a free port and
+# update the Panel node below.
+systemctl stop wings.service >/dev/null 2>&1 || true
+
+if port_is_listening "$DAEMON_PORT"; then
+    original_daemon_port=$DAEMON_PORT
+    candidate_port=$((DAEMON_PORT + 1))
+    free_daemon_port=''
+
+    while (( candidate_port <= 65535 )); do
+        if (( candidate_port != SFTP_PORT )) && ! port_is_listening "$candidate_port"; then
+            free_daemon_port=$candidate_port
+            break
+        fi
+        candidate_port=$((candidate_port + 1))
+    done
+
+    [[ -n "$free_daemon_port" ]] || die "TCP port $original_daemon_port is already in use and no free port could be found automatically. Pass --daemon-port <free-port>."
+    port_owner=$(ss -H -ltnp 2>/dev/null | awk -v pattern=":$original_daemon_port$" '$4 ~ pattern { print $0; exit }' || true)
+    DAEMON_PORT=$free_daemon_port
+    EXPLICIT_DAEMON_PORT=1
+    warn "TCP port $original_daemon_port is already in use${port_owner:+ by: $port_owner}. Switching the Wings daemon port to $DAEMON_PORT and updating the Panel node."
 fi
 
 log "Installing a Pterodactyl Wings node for $PANEL_URL"

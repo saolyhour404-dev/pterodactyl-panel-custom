@@ -47,8 +47,9 @@ test('deploy token creates key', function () {
     $response->assertJsonPath('panel_url', 'https://panel.example.test');
     $response->assertJsonPath('allow_insecure', true);
     $key = ApiKey::query()->where('user_id', $this->getAdminUser()->id)->where('key_type', ApiKey::TYPE_APPLICATION)->where('r_nodes', 3)->firstOrFail();
+    $writable = [AdminAcl::RESOURCE_NODES, AdminAcl::RESOURCE_ALLOCATIONS, AdminAcl::RESOURCE_LOCATIONS];
     foreach (AdminAcl::getResourceList() as $resource) {
-        expect($key->getAttribute(AdminAcl::COLUMN_IDENTIFIER.$resource))->toBe($resource === AdminAcl::RESOURCE_NODES ? AdminAcl::READ | AdminAcl::WRITE : AdminAcl::NONE);
+        expect($key->getAttribute(AdminAcl::COLUMN_IDENTIFIER.$resource))->toBe(in_array($resource, $writable, true) ? AdminAcl::READ | AdminAcl::WRITE : AdminAcl::NONE);
     }
     // The returned token is the identifier concatenated with the decrypted secret.
     expect($response->json('token'))->toStartWith($key->identifier);
