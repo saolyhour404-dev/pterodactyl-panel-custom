@@ -34,6 +34,24 @@ NONINTERACTIVE=0
 TTY_INTERACTIVE=0
 ALLOCATION_SKIP_LABEL=''
 NODE_ID_OVERRIDE="${NODE_ID:-}"
+EXPLICIT_NAME=0
+EXPLICIT_DESCRIPTION=0
+EXPLICIT_FQDN=0
+EXPLICIT_SCHEME=0
+EXPLICIT_LOCATION=0
+EXPLICIT_MEMORY=0
+EXPLICIT_DISK=0
+EXPLICIT_OVERALLOCATE_MEMORY=0
+EXPLICIT_OVERALLOCATE_DISK=0
+EXPLICIT_UPLOAD_SIZE=0
+EXPLICIT_DAEMON_PORT=0
+EXPLICIT_SFTP_PORT=0
+EXPLICIT_DAEMON_BASE=0
+EXPLICIT_BEHIND_PROXY=0
+PROMPTED_FQDN=0
+EFFECTIVE_FQDN=''
+EFFECTIVE_SCHEME=''
+EFFECTIVE_PORT=''
 TMP_DIR=''
 DETECTED_IP=''
 
@@ -183,22 +201,22 @@ while [[ $# -gt 0 ]]; do
             case "$opt" in
                 --panel-url|--url) PANEL_URL=$value ;;
                 --api-key|--token) API_KEY=$value ;;
-                --name) NODE_NAME=$value ;;
-                --description) NODE_DESCRIPTION=$value ;;
-                --fqdn|--domain) NODE_FQDN=$value ;;
-                --scheme) NODE_SCHEME=${value,,} ;;
+                --name) NODE_NAME=$value; EXPLICIT_NAME=1 ;;
+                --description) NODE_DESCRIPTION=$value; EXPLICIT_DESCRIPTION=1 ;;
+                --fqdn|--domain) NODE_FQDN=$value; EXPLICIT_FQDN=1 ;;
+                --scheme) NODE_SCHEME=${value,,}; EXPLICIT_SCHEME=1 ;;
                 --email) CERT_EMAIL=$value ;;
-                --location) NODE_LOCATION_ID=$value ;;
+                --location) NODE_LOCATION_ID=$value; EXPLICIT_LOCATION=1 ;;
                 --location-short) LOCATION_SHORT=$value ;;
                 --location-long) LOCATION_LONG=$value ;;
-                --memory) NODE_MEMORY=$value ;;
-                --disk) NODE_DISK=$value ;;
-                --overallocate-memory) MEMORY_OVERALLOCATE=$value ;;
-                --overallocate-disk) DISK_OVERALLOCATE=$value ;;
-                --upload-size) UPLOAD_SIZE=$value ;;
-                --daemon-port) DAEMON_PORT=$value ;;
-                --sftp-port) SFTP_PORT=$value ;;
-                --daemon-base) DAEMON_BASE=$value ;;
+                --memory) NODE_MEMORY=$value; EXPLICIT_MEMORY=1 ;;
+                --disk) NODE_DISK=$value; EXPLICIT_DISK=1 ;;
+                --overallocate-memory) MEMORY_OVERALLOCATE=$value; EXPLICIT_OVERALLOCATE_MEMORY=1 ;;
+                --overallocate-disk) DISK_OVERALLOCATE=$value; EXPLICIT_OVERALLOCATE_DISK=1 ;;
+                --upload-size) UPLOAD_SIZE=$value; EXPLICIT_UPLOAD_SIZE=1 ;;
+                --daemon-port) DAEMON_PORT=$value; EXPLICIT_DAEMON_PORT=1 ;;
+                --sftp-port) SFTP_PORT=$value; EXPLICIT_SFTP_PORT=1 ;;
+                --daemon-base) DAEMON_BASE=$value; EXPLICIT_DAEMON_BASE=1 ;;
                 --allocation-ip) ALLOCATION_IP=$value ;;
                 --allocations|--ports) ALLOCATION_PORTS=$value ;;
                 --allocation-alias) ALLOCATION_ALIAS=$value ;;
@@ -220,6 +238,7 @@ while [[ $# -gt 0 ]]; do
         --behind-proxy)
             [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
             BEHIND_PROXY=1
+            EXPLICIT_BEHIND_PROXY=1
             ;;
         --allow-insecure)
             [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
@@ -509,6 +528,7 @@ if [[ -z "$NODE_FQDN" ]]; then
                 printf 'Please enter a valid node domain name or IP address.\n' > /dev/tty
                 continue
             fi
+            PROMPTED_FQDN=1
             break
         done
     else
@@ -563,6 +583,13 @@ case "$NODE_SCHEME" in
         die "Invalid --scheme '$NODE_SCHEME'. Use http or https."
         ;;
 esac
+
+if [[ "$PROMPTED_FQDN" -eq 1 && -n "$NODE_ID_OVERRIDE" ]]; then
+    EXPLICIT_FQDN=1
+    if [[ "$EXPLICIT_SCHEME" -eq 0 ]]; then
+        EXPLICIT_SCHEME=1
+    fi
+fi
 
 if [[ "$NODE_SCHEME" == 'https' && "$is_ip_or_localhost" -eq 1 ]]; then
     die "HTTPS for Wings requires a domain name, not '$NODE_FQDN'. Pass --domain node.example.com (with DNS pointed here), or use --skip-ssl for HTTP."
@@ -749,13 +776,88 @@ LOCATION_ID=''
 
 if [[ -n "$NODE_ID_OVERRIDE" ]]; then
     NODE_ID=$NODE_ID_OVERRIDE
-    LOCATION_ID=${NODE_LOCATION_ID:-'-'}
     log "Using existing Panel node ID: $NODE_ID"
 
     api_call GET "/api/application/nodes/$NODE_ID"
     if [[ "$API_STATUS" != '200' ]]; then
         api_fail "Node $NODE_ID is not accessible or does not exist"
     fi
+
+    existing_location_id=$(jq -r '.attributes.location_id // empty' <<< "$API_BODY" 2>/dev/null || true)
+    existing_fqdn=$(jq -r '.attributes.fqdn // empty' <<< "$API_BODY" 2>/dev/null || true)
+    existing_scheme=$(jq -r '.attributes.scheme // empty' <<< "$API_BODY" 2>/dev/null || true)
+    existing_port=$(jq -r '.attributes.daemon_listen // empty' <<< "$API_BODY" 2>/dev/null || true)
+
+    if (( EXPLICIT_NAME || EXPLICIT_DESCRIPTION || EXPLICIT_FQDN || EXPLICIT_SCHEME || EXPLICIT_LOCATION || EXPLICIT_MEMORY || EXPLICIT_DISK || EXPLICIT_OVERALLOCATE_MEMORY || EXPLICIT_OVERALLOCATE_DISK || EXPLICIT_UPLOAD_SIZE || EXPLICIT_DAEMON_PORT || EXPLICIT_SFTP_PORT || EXPLICIT_DAEMON_BASE || EXPLICIT_BEHIND_PROXY )); then
+        node_update_body=$(jq -c \
+            --arg name "$NODE_NAME" \
+            --arg description "$NODE_DESCRIPTION" \
+            --arg fqdn "$NODE_FQDN" \
+            --arg scheme "$NODE_SCHEME" \
+            --arg daemon_base "$DAEMON_BASE" \
+            --argjson location_id "${NODE_LOCATION_ID:-0}" \
+            --argjson memory "$NODE_MEMORY" \
+            --argjson memory_overallocate "$MEMORY_OVERALLOCATE" \
+            --argjson disk "$NODE_DISK" \
+            --argjson disk_overallocate "$DISK_OVERALLOCATE" \
+            --argjson upload_size "$UPLOAD_SIZE" \
+            --argjson daemon_listen "$DAEMON_PORT" \
+            --argjson daemon_sftp "$SFTP_PORT" \
+            --argjson behind_proxy "$BEHIND_PROXY" \
+            --argjson e_name "$EXPLICIT_NAME" \
+            --argjson e_desc "$EXPLICIT_DESCRIPTION" \
+            --argjson e_fqdn "$EXPLICIT_FQDN" \
+            --argjson e_scheme "$EXPLICIT_SCHEME" \
+            --argjson e_loc "$EXPLICIT_LOCATION" \
+            --argjson e_mem "$EXPLICIT_MEMORY" \
+            --argjson e_disk "$EXPLICIT_DISK" \
+            --argjson e_omem "$EXPLICIT_OVERALLOCATE_MEMORY" \
+            --argjson e_odisk "$EXPLICIT_OVERALLOCATE_DISK" \
+            --argjson e_upload "$EXPLICIT_UPLOAD_SIZE" \
+            --argjson e_dport "$EXPLICIT_DAEMON_PORT" \
+            --argjson e_sport "$EXPLICIT_SFTP_PORT" \
+            --argjson e_base "$EXPLICIT_DAEMON_BASE" \
+            --argjson e_proxy "$EXPLICIT_BEHIND_PROXY" \
+            '.attributes as $a | {
+                name: (if $e_name == 1 then $name else $a.name end),
+                description: (if $e_desc == 1 then $description else ($a.description // "") end),
+                location_id: (if $e_loc == 1 then $location_id else $a.location_id end),
+                fqdn: (if $e_fqdn == 1 then $fqdn else $a.fqdn end),
+                scheme: (if $e_scheme == 1 then $scheme else $a.scheme end),
+                public: $a.public,
+                behind_proxy: (if $e_proxy == 1 then ($behind_proxy == 1) else $a.behind_proxy end),
+                maintenance_mode: $a.maintenance_mode,
+                memory: (if $e_mem == 1 then $memory else $a.memory end),
+                memory_overallocate: (if $e_omem == 1 then $memory_overallocate else $a.memory_overallocate end),
+                disk: (if $e_disk == 1 then $disk else $a.disk end),
+                disk_overallocate: (if $e_odisk == 1 then $disk_overallocate else $a.disk_overallocate end),
+                upload_size: (if $e_upload == 1 then $upload_size else $a.upload_size end),
+                daemon_listen: (if $e_dport == 1 then $daemon_listen else $a.daemon_listen end),
+                daemon_sftp: (if $e_sport == 1 then $daemon_sftp else $a.daemon_sftp end),
+                daemon_base: (if $e_base == 1 then $daemon_base else $a.daemon_base end)
+            }' <<< "$API_BODY")
+
+        current_obj=$(jq -c '.attributes | {name, description, location_id, fqdn, scheme, public, behind_proxy, maintenance_mode, memory, memory_overallocate, disk, disk_overallocate, upload_size, daemon_listen, daemon_sftp, daemon_base}' <<< "$API_BODY")
+        desired_obj=$(jq -c '{name, description, location_id, fqdn, scheme, public, behind_proxy, maintenance_mode, memory, memory_overallocate, disk, disk_overallocate, upload_size, daemon_listen, daemon_sftp, daemon_base}' <<< "$node_update_body")
+
+        if [[ "$(jq -n --argjson a "$current_obj" --argjson b "$desired_obj" '$a == $b')" != 'true' ]]; then
+            log 'Updating existing Panel node settings to match the installer options...'
+            api_call PATCH "/api/application/nodes/$NODE_ID" "$node_update_body"
+
+            if [[ "$API_STATUS" == '200' || "$API_STATUS" == '204' ]]; then
+                log 'Panel node settings updated.'
+            elif [[ "$API_STATUS" == '400' && "$API_BODY" == *ConfigurationNotPersistedException* ]]; then
+                warn 'Panel node settings were saved, but Wings could not be contacted yet; continuing to configure Wings on this server.'
+            else
+                api_fail "Could not update Panel node $NODE_ID"
+            fi
+        fi
+    fi
+
+    if [[ "$EXPLICIT_FQDN" -eq 1 ]]; then EFFECTIVE_FQDN=$NODE_FQDN; else EFFECTIVE_FQDN=$existing_fqdn; fi
+    if [[ "$EXPLICIT_SCHEME" -eq 1 ]]; then EFFECTIVE_SCHEME=$NODE_SCHEME; else EFFECTIVE_SCHEME=$existing_scheme; fi
+    if [[ "$EXPLICIT_DAEMON_PORT" -eq 1 ]]; then EFFECTIVE_PORT=$DAEMON_PORT; else EFFECTIVE_PORT=${existing_port:-$DAEMON_PORT}; fi
+    if [[ "$EXPLICIT_LOCATION" -eq 1 ]]; then LOCATION_ID=$NODE_LOCATION_ID; else LOCATION_ID=${existing_location_id:-'-'}; fi
 else
     if [[ -n "$NODE_LOCATION_ID" ]]; then
         api_call GET "/api/application/locations/$NODE_LOCATION_ID"
@@ -832,6 +934,10 @@ else
     NODE_ID=$(jq -r '.attributes.id // .data.attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
     [[ -n "$NODE_ID" ]] || die "The node was created in the Panel, but no node ID was returned."
     log "Created Panel node ID: $NODE_ID"
+
+    EFFECTIVE_FQDN=$NODE_FQDN
+    EFFECTIVE_SCHEME=$NODE_SCHEME
+    EFFECTIVE_PORT=$DAEMON_PORT
 fi
 
 if [[ "$SKIP_ALLOCATIONS" -eq 0 ]]; then
@@ -1071,7 +1177,7 @@ fi
 
 if ufw_is_active; then
     log 'Opening required ports in UFW...'
-    ufw allow "${DAEMON_PORT}/tcp" >/dev/null || true
+    ufw allow "${EFFECTIVE_PORT:-$DAEMON_PORT}/tcp" >/dev/null || true
     ufw allow "${SFTP_PORT}/tcp" >/dev/null || true
 
     if [[ "$SKIP_ALLOCATIONS" -eq 0 ]]; then
@@ -1089,6 +1195,63 @@ if ufw_is_active; then
     fi
 fi
 
+log 'Checking the Wings API locally...'
+wings_api_info=$(python3 - <<'PY'
+import yaml
+try:
+    cfg = yaml.safe_load(open('/etc/pterodactyl/config.yml')) or {}
+except Exception:
+    print('|')
+    raise SystemExit(0)
+api = cfg.get('api') or {}
+ssl = api.get('ssl') or {}
+enabled = ssl.get('enabled')
+print(f"{api.get('port', 8080)}|{1 if enabled is True or str(enabled).lower() == 'true' else 0}")
+PY
+) || true
+IFS='|' read -r wings_api_port wings_api_ssl <<< "$wings_api_info"
+wings_api_port=${wings_api_port:-$DAEMON_PORT}
+
+local_api_scheme='http'
+[[ "$wings_api_ssl" == '1' ]] && local_api_scheme='https'
+local_probe_url="${local_api_scheme}://127.0.0.1:${wings_api_port}/api/system"
+local_api_status='000'
+
+for _ in $(seq 1 10); do
+    local_api_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 3 -k "$local_probe_url" 2>/dev/null || true)
+    if [[ -n "$local_api_status" && "$local_api_status" != '000' ]]; then
+        break
+    fi
+    sleep 1
+done
+
+if [[ -z "$local_api_status" || "$local_api_status" == '000' ]]; then
+    warn "Wings is active but its API did not answer locally at $local_probe_url."
+    journalctl -u wings.service -n 40 --no-pager || true
+else
+    log "Wings local API check: answered HTTP $local_api_status (API is listening)."
+fi
+
+node_public_scheme=${EFFECTIVE_SCHEME:-$NODE_SCHEME}
+node_public_fqdn=${EFFECTIVE_FQDN:-$NODE_FQDN}
+node_public_port=${EFFECTIVE_PORT:-$DAEMON_PORT}
+public_api_url="${node_public_scheme}://${node_public_fqdn}:${node_public_port}/api/system"
+public_api_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$public_api_url" 2>/dev/null || true)
+
+if [[ -z "$public_api_status" || "$public_api_status" == '000' ]]; then
+    warn "Could not verify the node API at $public_api_url from this VPS."
+    warn "If the Panel node page shows System Information/CPU/Version Unavailable:"
+    warn "  1. Ensure DNS for ${node_public_fqdn} points to this server and TCP port ${node_public_port} is open in your VPS provider's firewall/security group."
+    warn "  2. From the Panel server, run: curl -sS -o /dev/null -w '%{http_code}\\n' $public_api_url"
+    warn "     Expected response is 401/403 (or 200), not 000/timeout. If it fails there, open TCP ${node_public_port} on this node."
+    warn "  3. Ensure the Panel node FQDN is ${node_public_fqdn} and scheme is ${node_public_scheme}. Rerun this installer with the matching --domain/--scheme flags to update the Panel node settings."
+    if [[ "$node_public_scheme" == 'https' ]]; then
+        warn "  4. HTTPS nodes also require a valid certificate for ${node_public_fqdn} at /etc/letsencrypt/live/${node_public_fqdn}/ (port 80 open during certbot)."
+    fi
+else
+    log "Node API check: $public_api_url answered HTTP $public_api_status (reachable from this VPS)."
+fi
+
 cat <<EOF
 
 ========================================================================
@@ -1097,11 +1260,11 @@ cat <<EOF
  Panel URL:             $PANEL_URL
  Node ID:               $NODE_ID
  Node name:             $NODE_NAME
- Node address:          $NODE_SCHEME://$NODE_FQDN:$DAEMON_PORT
+ Node address:          $node_public_scheme://$node_public_fqdn:$node_public_port
  Location ID:           $LOCATION_ID
  Memory limit:          $NODE_MEMORY MB
  Disk limit:            $NODE_DISK MB
- Daemon port:           $DAEMON_PORT
+ Daemon port:           $wings_api_port
  SFTP port:             $SFTP_PORT
  Allocations:           $([[ "$SKIP_ALLOCATIONS" -eq 1 ]] && printf '%s' "${ALLOCATION_SKIP_LABEL:-disabled}" || printf '%s @ %s' "$ALLOCATION_PORTS" "$ALLOCATION_IP")
  Wings service:         wings.service (active)
@@ -1110,7 +1273,7 @@ cat <<EOF
 ========================================================================
 
 If your provider has an external firewall/security group, allow inbound TCP ports
-$DAEMON_PORT (Wings), $SFTP_PORT (SFTP)$([[ "$SKIP_ALLOCATIONS" -eq 0 ]] && printf ' and %s (game servers)' "$ALLOCATION_PORTS") plus UDP game-server ports.
+$node_public_port (Wings), $SFTP_PORT (SFTP)$([[ "$SKIP_ALLOCATIONS" -eq 0 ]] && printf ' and %s (game servers)' "$ALLOCATION_PORTS") plus UDP game-server ports.
 EOF
 
 exit 0
