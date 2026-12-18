@@ -10,6 +10,7 @@ DOMAIN=''
 PANEL_URL_INPUT=''
 EMAIL=''
 SKIP_SSL=0
+NONINTERACTIVE=0
 ADMIN_EMAIL=''
 ADMIN_USERNAME='admin'
 ADMIN_PASSWORD=''
@@ -55,17 +56,20 @@ Options:
                            HTTPS is requested automatically for a hostname; use
                            http:// or --skip-ssl for HTTP. Must not contain a port,
                            path, or query; use --domain for a bare hostname.
-  --email EMAIL            Contact email for Let's Encrypt. Also used as the initial
-                           administrator email when --admin-email is omitted.
-                           HTTPS with Certbot is enabled automatically for a hostname.
+  --email EMAIL            Contact email for Let's Encrypt. HTTPS with Certbot is
+                           enabled automatically for a hostname.
   --skip-ssl               Do not request an HTTPS certificate. The Panel stays on HTTP.
-  --admin-email EMAIL      Initial root administrator email. Also used as the Let's
-                           Encrypt contact when --email is omitted. Defaults to --email
-                           when provided, otherwise admin@<domain> for a domain name.
-  --admin-username NAME    Initial root administrator username. Default: admin.
+  --admin-email EMAIL      Initial root administrator email. Prompted for in an
+                           interactive terminal when omitted. Defaults to --email,
+                           otherwise admin@<domain> for a domain name. Also becomes the
+                           Let's Encrypt contact when --email is omitted.
   --admin-password PASSWORD
                            Initial root administrator password (minimum 8 characters).
-                           A strong password is generated and shown when omitted.
+                           Prompted for in an interactive terminal when omitted; leave
+                           the prompt blank to generate a strong password.
+  --non-interactive        Do not prompt for the administrator email or password.
+                           Use the documented defaults and auto-generate a password.
+  --admin-username NAME    Initial root administrator username. Default: admin.
   --db-name NAME           Database name. Default: panel.
   --db-user USER           Database username. Default: pterodactyl.
   --db-password PASSWORD   Database password. Generated when omitted. Allowed characters
@@ -126,6 +130,10 @@ while [[ $# -gt 0 ]]; do
         --skip-ssl|--no-ssl)
             [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
             SKIP_SSL=1
+            ;;
+        --non-interactive)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            NONINTERACTIVE=1
             ;;
         --help|-h)
             usage
@@ -216,22 +224,6 @@ if [[ -n "$ADMIN_USERNAME" && ! "$ADMIN_USERNAME" =~ ^[A-Za-z0-9._-]{1,191}$ ]];
     die "--admin-username may contain only letters, digits, dots, underscores, and hyphens."
 fi
 
-if [[ -z "$ADMIN_EMAIL" ]]; then
-    if [[ -n "$EMAIL" ]]; then
-        ADMIN_EMAIL=$EMAIL
-    elif [[ "$DOMAIN" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$DOMAIN" == 'localhost' ]]; then
-        die "--admin-email is required when --domain is an IP address or localhost and --email is not supplied."
-    else
-        ADMIN_EMAIL="admin@$DOMAIN"
-    fi
-fi
-
-if [[ ! "$ADMIN_EMAIL" =~ $email_regex ]]; then
-    die "Invalid --admin-email '$ADMIN_EMAIL'."
-fi
-
-CERT_EMAIL=${EMAIL:-$ADMIN_EMAIL}
-
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
     die "Run this installer as root: sudo bash $0 --domain $DOMAIN"
 fi
@@ -262,6 +254,91 @@ if [[ -d "$INSTALL_DIR" ]] && [[ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ]]; th
 elif [[ -e "$INSTALL_DIR" && ! -d "$INSTALL_DIR" ]]; then
     die "$INSTALL_DIR exists and is not a directory."
 fi
+
+ADMIN_EMAIL_DEFAULT=''
+
+if [[ -n "$ADMIN_EMAIL" ]]; then
+    ADMIN_EMAIL_DEFAULT=$ADMIN_EMAIL
+elif [[ -n "$EMAIL" ]]; then
+    ADMIN_EMAIL_DEFAULT=$EMAIL
+elif [[ ! "$DOMAIN" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && "$DOMAIN" != 'localhost' ]]; then
+    ADMIN_EMAIL_DEFAULT="admin@$DOMAIN"
+fi
+
+# The GitHub one-liner pipes the bootstrap to bash, so ask on the controlling terminal
+# instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
+if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
+    if [[ -z "$ADMIN_EMAIL" ]]; then
+        while true; do
+            admin_email_answer=''
+
+            if [[ -n "$ADMIN_EMAIL_DEFAULT" ]]; then
+                printf 'Administrator email [%s]: ' "$ADMIN_EMAIL_DEFAULT" > /dev/tty
+            else
+                printf 'Administrator email: ' > /dev/tty
+            fi
+
+            IFS= read -r admin_email_answer < /dev/tty || admin_email_answer=''
+
+            if [[ -z "$admin_email_answer" ]]; then
+                admin_email_answer=$ADMIN_EMAIL_DEFAULT
+            fi
+
+            if [[ -n "$admin_email_answer" && "$admin_email_answer" =~ $email_regex ]]; then
+                ADMIN_EMAIL=$admin_email_answer
+                break
+            fi
+
+            printf 'Please enter a valid email address.\n' > /dev/tty
+        done
+    fi
+
+    if [[ -z "$ADMIN_PASSWORD" ]]; then
+        while true; do
+            admin_password_answer=''
+            confirm_password_answer=''
+
+            printf 'Administrator password (leave blank to generate automatically): ' > /dev/tty
+            IFS= read -r -s admin_password_answer < /dev/tty || admin_password_answer=''
+            printf '\n' > /dev/tty
+
+            if [[ -z "$admin_password_answer" ]]; then
+                break
+            fi
+
+            if [[ ${#admin_password_answer} -lt 8 ]]; then
+                printf 'Password must be at least 8 characters. Try again.\n' > /dev/tty
+                continue
+            fi
+
+            printf 'Confirm administrator password: ' > /dev/tty
+            IFS= read -r -s confirm_password_answer < /dev/tty || confirm_password_answer=''
+            printf '\n' > /dev/tty
+
+            if [[ "$confirm_password_answer" != "$admin_password_answer" ]]; then
+                printf 'Passwords do not match. Try again.\n' > /dev/tty
+                continue
+            fi
+
+            ADMIN_PASSWORD=$admin_password_answer
+            break
+        done
+    fi
+fi
+
+if [[ -z "$ADMIN_EMAIL" ]]; then
+    if [[ -n "$ADMIN_EMAIL_DEFAULT" ]]; then
+        ADMIN_EMAIL=$ADMIN_EMAIL_DEFAULT
+    else
+        die "--admin-email is required when --domain is an IP address or localhost and --email is not supplied."
+    fi
+fi
+
+if [[ ! "$ADMIN_EMAIL" =~ $email_regex ]]; then
+    die "Invalid --admin-email '$ADMIN_EMAIL'."
+fi
+
+CERT_EMAIL=${EMAIL:-$ADMIN_EMAIL}
 
 # Find the Panel source: bundled payload first, an explicit directory for development, or this checkout.
 SCRIPT_PATH=''

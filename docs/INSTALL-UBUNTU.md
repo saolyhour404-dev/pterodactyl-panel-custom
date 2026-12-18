@@ -50,11 +50,18 @@ Use `--panel-url` for the URL you want to open, for example `https://panel.examp
 
 Set the DNS A/AAAA record for the hostname to this server before running the command, and make sure ports 80 and 443 are reachable. If a certificate cannot be issued, the installer restores the HTTP NGINX config and tells you at the end.
 
-## Set the administrator email and password
+## Administrator email and password (terminal prompt)
 
-The initial administrator email comes from `--admin-email`. When it is omitted, the installer uses `--email`; for a hostname with neither option it uses `admin@<domain>`. The certificate contact is `--email` when supplied, otherwise the administrator email.
+If you omit `--admin-email` or `--admin-password`, the installer asks for them on your terminal before the installation starts. This works with the GitHub one-liner: the prompts read from the controlling terminal, not from the piped script.
 
-To set your own administrator login:
+- **Administrator email `[default]`** — type the email address you want for the root administrator, or press Enter to accept the default. The default is `--email` when supplied; otherwise it is `admin@<domain>` for a hostname.
+- **Administrator password** — type a password of at least 8 characters twice (input is hidden), or press Enter to auto-generate a strong password.
+
+The certificate contact is `--email` when supplied, otherwise the administrator email entered at the prompt.
+
+Pass `--non-interactive` to skip both prompts. In that mode, as when no terminal is available, the administrator email defaults as described above and the password is generated automatically.
+
+You can also set the administrator login without prompts:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- \
@@ -65,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
   --admin-username paneladmin
 ```
 
-`--admin-password` must be at least 8 characters. Leave it out and the installer generates a strong password for you. Passwords supplied on the command line may be visible to other local users through process listings; when possible, let the installer generate the password and read it from the root-only credentials file. To use the same email for the administrator login and Let's Encrypt, provide only `--email` and omit `--admin-email`.
+`--admin-password` must be at least 8 characters. Passwords supplied on the command line may be visible to other local users through process listings; using the terminal prompt or letting the installer generate the password is safer. To use the same email for the administrator login and Let's Encrypt, omit `--admin-email`: press Enter at the terminal prompt to accept the `--email` default, or run with `--non-interactive`.
 
 To view the underlying installer options:
 
@@ -81,12 +88,12 @@ At the end, the installer prints the complete details: Panel URL and HTTPS statu
 2. Installs PHP 8.3 with the required extensions, MariaDB, Redis, NGINX, Certbot, Cron, and Composer 2.
 3. Creates the Panel database and a dedicated database user with generated credentials.
 4. Copies the bundled Panel source (including `public/assets`) to `/var/www/pterodactyl`.
-5. Writes a production `.env` using MariaDB and Redis, installs PHP dependencies with Composer, generates `APP_KEY`, runs `migrate --seed --force`, and creates the first root administrator.
+5. Writes a production `.env` using MariaDB and Redis, installs PHP dependencies with Composer, generates `APP_KEY`, runs `migrate --seed --force`, and creates the first root administrator from the email and password entered at the terminal (or the supplied flags/defaults).
 6. Configures NGINX for the supplied panel URL and, for a hostname unless `--skip-ssl`/`http://` is used, requests a Let's Encrypt certificate and redirects HTTP to HTTPS.
 7. Installs `pteroq.service` for the queue worker and `/etc/cron.d/pterodactyl` for the scheduler.
 8. Writes the generated credentials to `/root/pterodactyl-install-credentials.txt` (`chmod 600`) and prints all administrator and database details once.
 
-The administrator password and database password are generated with OpenSSL when omitted. The initial admin username defaults to `admin`. To choose an administrator email use `--admin-email`; it also becomes the Let's Encrypt contact when `--email` is not passed. To set the password use `--admin-password`; without it, a generated password is printed in the final summary.
+The administrator password and database password are generated with OpenSSL when omitted (including when you leave the password prompt blank). The initial admin username defaults to `admin`. To choose an administrator email use the terminal prompt or `--admin-email`; it also becomes the Let's Encrypt contact when `--email` is not passed. To set the password use the terminal prompt or `--admin-password`; without either, a generated password is printed in the final summary.
 
 ## Manual download from GitHub Release
 

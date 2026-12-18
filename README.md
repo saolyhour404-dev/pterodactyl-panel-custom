@@ -51,8 +51,10 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
 
 The command downloads the latest installer release, verifies its SHA-256 checksum, then installs PHP, MariaDB, Redis,
 NGINX, the compiled Panel frontend, banner settings, and admin console. Your custom `--panel-url` domain gets an
-automatic Let's Encrypt certificate. Set the administrator email with `--admin-email`; leave `--admin-password` out
-for a generated password, or set your own. The final summary prints the administrator and database credentials. See the
+automatic Let's Encrypt certificate. During installation, the terminal prompts for the administrator email (press
+Enter to accept your `--email`) and password (type it twice, or leave it blank to auto-generate one). You can pre-set
+them with `--admin-email` / `--admin-password`, or use `--non-interactive` to skip the prompts. The final summary
+prints the administrator and database credentials. See the
 [Ubuntu installation guide](docs/INSTALL-UBUNTU.md) for requirements, HTTPS/IP options, and post-install steps.
 
 ## Sponsors

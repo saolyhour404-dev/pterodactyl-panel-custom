@@ -22,9 +22,10 @@ Run as root:
 
 The bootstrap downloads the latest GitHub release installer and its SHA-256 checksum,
 verifies the checksum, and then runs the installer. HTTPS is requested automatically for
-a hostname; pass --skip-ssl for HTTP only. Use --admin-email/--admin-password/
---admin-username to control the first administrator. Pass --check to download and
-verify the release asset without running the installer.
+a hostname; pass --skip-ssl for HTTP only. If --admin-email or --admin-password are
+omitted, the installer asks for them in your terminal; leave the password prompt blank
+to auto-generate one. Pass --non-interactive to skip prompts. Pass --check to download
+and verify the release asset without running the installer.
 EOF
     exit 0
 fi
