@@ -62,16 +62,19 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
 
 Because `--domain node.example.com` is a hostname, Wings uses HTTPS automatically: the installer runs Certbot (`certonly --standalone`) to obtain `/etc/letsencrypt/live/node.example.com/`, creates the node in the Panel with scheme `https`, and Wings serves its API on `https://node.example.com:8080`. Port 80 must be reachable during certificate issuance. `--fqdn` is accepted as an alias for `--domain`.
 
-If another service on the node VPS already uses TCP port `80`, Certbot's standalone HTTP challenge cannot run. Use a Cloudflare DNS-01 token instead (your domain must be in Cloudflare DNS):
+If another service on the node VPS already uses TCP port `80`, the installer automatically handles it:
+
+- If **Nginx** owns port 80, it adds a small temporary-permanent `server_name node.example.com` ACME challenge block in `/etc/nginx/conf.d/`, reloads Nginx, obtains the certificate with `certbot certonly --webroot`, and keeps the block so renewals work (no downtime).
+- Otherwise, use a Cloudflare DNS-01 token instead (your domain must be in Cloudflare DNS):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
   --panel-url https://panel.example.com --api-key ptla_your_deploy_key \
   --node-id 1 --domain node.example.com --scheme https \
-  --cloudflare-token YOUR_CLOUDFLARE_API_TOKEN
+  --cloudflare-token YOUR_REAL_CLOUDFLARE_API_TOKEN
 ```
 
-Create the token in Cloudflare **My Profile → API Tokens → Edit zone DNS** with `Zone:DNS:Edit` permission for the node domain's zone. The installer saves it root-only at `/root/.secrets/cloudflare.ini` for renewals and requests the certificate via DNS-01 (no port 80 needed).
+Create the token in Cloudflare **My Profile → API Tokens → Edit zone DNS** with `Zone:DNS:Edit` permission for the node domain's zone. Replace `YOUR_REAL_CLOUDFLARE_API_TOKEN` with the real token (placeholders are rejected); omit `--cloudflare-token` entirely to use the automatic standalone/Nginx flow. The installer saves the token root-only at `/root/.secrets/cloudflare.ini` for renewals.
 
 Useful related options:
 

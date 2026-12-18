@@ -218,7 +218,18 @@ while [[ $# -gt 0 ]]; do
                 --api-key|--token) API_KEY=$value ;;
                 --name) NODE_NAME=$value; EXPLICIT_NAME=1 ;;
                 --description) NODE_DESCRIPTION=$value; EXPLICIT_DESCRIPTION=1 ;;
-                --fqdn|--domain) NODE_FQDN=$value; EXPLICIT_FQDN=1 ;;
+                --fqdn|--domain)
+                    if [[ "${value,,}" == http://* ]]; then
+                        SKIP_SSL=1
+                        NODE_FQDN=${value:7}
+                    elif [[ "${value,,}" == https://* ]]; then
+                        FORCE_SSL=1
+                        NODE_FQDN=${value:8}
+                    else
+                        NODE_FQDN=$value
+                    fi
+                    EXPLICIT_FQDN=1
+                    ;;
                 --scheme) NODE_SCHEME=${value,,}; EXPLICIT_SCHEME=1 ;;
                 --email) CERT_EMAIL=$value ;;
                 --cloudflare-token|--dns-cloudflare-token) CLOUDFLARE_TOKEN=$value ;;
@@ -279,7 +290,11 @@ if [[ -z "$API_KEY" ]]; then
 fi
 
 if [[ ! "$PANEL_URL" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// ]]; then
-    PANEL_URL="https://$PANEL_URL"
+    if [[ "$PANEL_URL" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(:[0-9]+)?$ || "$PANEL_URL" == localhost* ]]; then
+        PANEL_URL="http://$PANEL_URL"
+    else
+        PANEL_URL="https://$PANEL_URL"
+    fi
 fi
 
 PANEL_URL=${PANEL_URL%/}
@@ -752,11 +767,17 @@ if [[ "$NODE_SCHEME" == 'https' ]]; then
         fi
 
         if [[ -n "$CLOUDFLARE_TOKEN" ]]; then
+            case "${CLOUDFLARE_TOKEN^^}" in
+                *YOUR_CLOUDFLARE*|*YOUR_TOKEN*|*PLACEHOLDER*)
+                    die "The --cloudflare-token value is still a placeholder. Replace YOUR_CLOUDFLARE_API_TOKEN with a real Cloudflare API token, or omit --cloudflare-token to use automatic standalone/Nginx certificate validation."
+                    ;;
+            esac
+
             if ! dpkg -s python3-certbot-dns-cloudflare >/dev/null 2>&1; then
                 log 'Installing the Certbot Cloudflare DNS plugin...'
                 apt-get update -y
                 apt-get -y install python3-certbot-dns-cloudflare \
-                    || die "Could not install python3-certbot-dns-cloudflare. Install it and rerun, or stop the service on port 80 and rerun without --cloudflare-token."
+                    || die "Could not install python3-certbot-dns-cloudflare. Install it and rerun, or omit --cloudflare-token to use automatic standalone/Nginx certificate validation."
             fi
 
             cloudflare_creds_dir='/root/.secrets'
@@ -772,14 +793,59 @@ if [[ "$NODE_SCHEME" == 'https' ]]; then
                 --dns-cloudflare --dns-cloudflare-credentials "$cloudflare_creds_file" \
                 --dns-cloudflare-propagation-seconds 30 \
                 || die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN using Cloudflare DNS-01. Verify the node domain is in your Cloudflare zone and the API token has Zone:DNS:Edit permission, then rerun."
-        else
-            if port_is_listening 80; then
-                die "TCP port 80 on this VPS is already in use by another service, so Certbot standalone cannot validate HTTP-01 for $NODE_FQDN. Stop the service using port 80 temporarily and rerun, or use Cloudflare DNS-01 instead by adding --cloudflare-token YOUR_CLOUDFLARE_API_TOKEN (Zone:DNS:Edit permission) to the command."
-            fi
-
+        elif ! port_is_listening 80; then
             certbot certonly --standalone --non-interactive --agree-tos --no-eff-email \
                 --email "$CERT_EMAIL" --cert-name "$NODE_FQDN" --domains "$NODE_FQDN" \
                 || die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN. Make sure its DNS A/AAAA record points to this server and port 80 is reachable, then rerun (or use --cloudflare-token for DNS-01, or --skip-ssl for HTTP)."
+        else
+            port_80_line=$(ss -H -ltnp 2>/dev/null | awk '$4 ~ /:80$/ { print $0; exit }' || true)
+
+            if [[ "$port_80_line" == *nginx* ]] && command -v nginx >/dev/null 2>&1 && systemctl is-active --quiet nginx.service; then
+                log 'Port 80 is in use by Nginx; using a temporary Nginx ACME challenge location...'
+                acme_root='/var/www/pterodactyl-acme'
+                acme_conf_name=$(printf '%s' "$NODE_FQDN" | tr -c 'A-Za-z0-9.-' '-')
+                acme_conf="/etc/nginx/conf.d/pterodactyl-acme-${acme_conf_name}.conf"
+
+                install -d -m 0755 "$acme_root/.well-known/acme-challenge"
+
+                cat > "$acme_conf" <<NGINXACME
+server {
+    listen 80;
+    server_name $NODE_FQDN;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root $acme_root;
+        default_type text/plain;
+        try_files \$uri =404;
+    }
+
+    location / {
+        return 404;
+    }
+}
+NGINXACME
+                chmod 644 "$acme_conf"
+
+                if ! nginx -t >/dev/null 2>&1; then
+                    rm -f "$acme_conf"
+                    die "Could not add a temporary Nginx challenge server block for $NODE_FQDN. Run 'nginx -t' to inspect the Nginx configuration."
+                fi
+
+                systemctl reload nginx.service >/dev/null 2>&1 || die "Could not reload Nginx to serve the ACME challenge for $NODE_FQDN."
+
+                if ! certbot certonly --webroot -w "$acme_root" --non-interactive --agree-tos --no-eff-email \
+                    --email "$CERT_EMAIL" --cert-name "$NODE_FQDN" --domains "$NODE_FQDN"; then
+                    rm -f "$acme_conf"
+                    nginx -t >/dev/null 2>&1 && systemctl reload nginx.service >/dev/null 2>&1 || true
+                    die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN through Nginx. Make sure the node domain points to this server and is reachable on port 80, then rerun (or use --cloudflare-token for DNS-01, or --skip-ssl for HTTP)."
+                fi
+
+                # Keep the small ACME challenge server block so automatic certificate
+                # renewals through the Nginx webroot continue to work.
+                nginx -t >/dev/null 2>&1 && systemctl reload nginx.service >/dev/null 2>&1 || true
+            else
+                die "TCP port 80 on this VPS is already in use by another service, so Certbot standalone cannot validate HTTP-01 for $NODE_FQDN. If Nginx is serving port 80, make sure nginx.service is active, then rerun; otherwise stop the service using port 80 temporarily and rerun, or pass --cloudflare-token with a real Cloudflare API token (Zone:DNS:Edit permission)."
+            fi
         fi
     fi
 
