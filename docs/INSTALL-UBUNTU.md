@@ -59,8 +59,8 @@ Set the DNS A/AAAA record for the hostname to this server before running the com
 
 If you omit `--admin-email` or `--admin-password`, the installer asks for them on your terminal before the installation starts. This works with the zero-argument GitHub one-liner: the prompts read from the controlling terminal, not from the piped script. No other questions are asked — the rest of the setup runs automatically.
 
-- **Administrator email `[default]`** — type the email address you want for the root administrator. For an auto-detected IP there is no default, so a valid email address is required. When `--email` was supplied, or with a hostname domain, press Enter to accept the shown default (`--email`, or `admin@<domain>`).
-- **Administrator password** — type a password of at least 8 characters twice (input is hidden), or press Enter to auto-generate a strong password.
+- **Administrator email `[default]`** — type the email address you want for the root administrator and press Enter. For an auto-detected IP there is no default, so a valid email address is required. When `--email` was supplied, or with a hostname domain, press Enter to accept the shown default (`--email`, or `admin@<domain>`).
+- **Administrator password** — type a password of at least 8 characters twice, pressing Enter after each prompt (input is hidden), or press Enter on the blank prompt to auto-generate a strong password. Nothing is echoed to the screen while you type the password.
 
 The certificate contact is `--email` when supplied, otherwise the administrator email entered at the prompt.
 

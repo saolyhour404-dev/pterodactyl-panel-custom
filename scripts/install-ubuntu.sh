@@ -320,8 +320,11 @@ fi
 # The GitHub one-liner pipes the bootstrap to bash, so ask on the controlling terminal
 # instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
 if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
+    # Make sure Enter (CR) is accepted as a line ending on serial/web consoles too.
+    stty icrnl < /dev/tty 2>/dev/null || true
+
     if [[ -z "$ADMIN_EMAIL" || -z "$ADMIN_PASSWORD" ]]; then
-        printf '\nAdministrator account setup:\n' > /dev/tty
+        printf '\nAdministrator account setup (type your answer and press Enter):\n' > /dev/tty
     fi
 
     if [[ -z "$ADMIN_EMAIL" ]]; then
@@ -354,7 +357,7 @@ if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
             admin_password_answer=''
             confirm_password_answer=''
 
-            printf 'Administrator password (leave blank to generate automatically): ' > /dev/tty
+            printf 'Administrator password (hidden; leave blank to generate automatically): ' > /dev/tty
             IFS= read -r -s admin_password_answer < /dev/tty || admin_password_answer=''
             printf '\n' > /dev/tty
 
@@ -367,7 +370,7 @@ if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
                 continue
             fi
 
-            printf 'Confirm administrator password: ' > /dev/tty
+            printf 'Confirm administrator password (hidden): ' > /dev/tty
             IFS= read -r -s confirm_password_answer < /dev/tty || confirm_password_answer=''
             printf '\n' > /dev/tty
 
