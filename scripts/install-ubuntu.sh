@@ -152,20 +152,23 @@ done
 # When no Panel URL or domain is provided, use this server's public IPv4 address over HTTP.
 AUTO_DETECTED_PANEL_IP=0
 
-detect_public_ipv4() {
+is_public_ipv4() {
+    local ip=$1
+
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+    [[ ! "$ip" =~ ^10\. ]] || return 1
+    [[ ! "$ip" =~ ^127\. ]] || return 1
+    [[ ! "$ip" =~ ^169\.254\. ]] || return 1
+    [[ ! "$ip" =~ ^192\.168\. ]] || return 1
+    [[ ! "$ip" =~ ^172\.(1[6-9]|2[0-9]|3[01])\. ]] || return 1
+    [[ ! "$ip" =~ ^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\. ]] || return 1
+    [[ ! "$ip" =~ ^0\. ]] || return 1
+
+    return 0
+}
+
+detect_local_ipv4() {
     local candidate=''
-
-    if command -v curl >/dev/null 2>&1; then
-        local url
-        for url in https://api.ipify.org https://ifconfig.me/ip https://icanhazip.com; do
-            candidate=$(curl -4 -fsS --connect-timeout 5 --max-time 10 "$url" 2>/dev/null | tr -d '[:space:]' || true)
-
-            if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-                printf '%s\n' "$candidate"
-                return 0
-            fi
-        done
-    fi
 
     if command -v ip >/dev/null 2>&1; then
         candidate=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}' || true)
@@ -177,7 +180,7 @@ detect_public_ipv4() {
     fi
 
     if command -v hostname >/dev/null 2>&1; then
-        candidate=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+        candidate=$(hostname -I 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^([0-9]{1,3}\.){3}[0-9]{1,3}$/) { print $i; exit }}' || true)
 
         if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
             printf '%s\n' "$candidate"
@@ -188,7 +191,43 @@ detect_public_ipv4() {
     return 1
 }
 
+detect_public_ipv4() {
+    local local_ip='' candidate='' url
+
+    # Most VPS servers have their public IPv4 directly on the network interface.
+    local_ip=$(detect_local_ipv4 || true)
+
+    if [[ -n "$local_ip" ]] && is_public_ipv4 "$local_ip"; then
+        printf '%s\n' "$local_ip"
+        return 0
+    fi
+
+    if command -v curl >/dev/null 2>&1; then
+        for url in https://api.ipify.org https://icanhazip.com; do
+            # Cap DNS + connection time as well as total time so this can never hang.
+            if command -v timeout >/dev/null 2>&1; then
+                candidate=$(timeout 6 curl -4 -fsS --connect-timeout 2 --max-time 4 "$url" 2>/dev/null | tr -d '[:space:]' || true)
+            else
+                candidate=$(curl -4 -fsS --connect-timeout 2 --max-time 4 "$url" 2>/dev/null | tr -d '[:space:]' || true)
+            fi
+
+            if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    fi
+
+    if [[ -n "$local_ip" ]]; then
+        printf '%s\n' "$local_ip"
+        return 0
+    fi
+
+    return 1
+}
+
 if [[ -z "$DOMAIN" && -z "$PANEL_URL_INPUT" ]]; then
+    log 'Detecting this server public IPv4 address...'
     detected_ip=$(detect_public_ipv4 || true)
 
     if [[ -z "$detected_ip" ]]; then
@@ -198,6 +237,7 @@ if [[ -z "$DOMAIN" && -z "$PANEL_URL_INPUT" ]]; then
     DOMAIN=$detected_ip
     SKIP_SSL=1
     AUTO_DETECTED_PANEL_IP=1
+    log "Using detected address: $detected_ip"
 fi
 
 # Validate options before touching the system.
@@ -320,12 +360,12 @@ fi
 # The GitHub one-liner pipes the bootstrap to bash, so ask on the controlling terminal
 # instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
 if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
-    # Make sure Enter (CR) is accepted as a line ending on serial/web consoles too.
-    stty icrnl < /dev/tty 2>/dev/null || true
-
     if [[ -z "$ADMIN_EMAIL" || -z "$ADMIN_PASSWORD" ]]; then
         printf '\nAdministrator account setup (type your answer and press Enter):\n' > /dev/tty
     fi
+
+    # Make sure Enter (CR) is accepted as a line ending on serial/web consoles too.
+    stty icrnl < /dev/tty 2>/dev/null || true
 
     if [[ -z "$ADMIN_EMAIL" ]]; then
         while true; do
