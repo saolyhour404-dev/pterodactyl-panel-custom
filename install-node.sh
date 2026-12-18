@@ -638,7 +638,9 @@ apt-get update -y
 apt-get -y \
     -o Dpkg::Options::='--force-confdef' \
     -o Dpkg::Options::='--force-confold' \
-    install ca-certificates curl tar jq gnupg2 lsb-release certbot openssl
+    install ca-certificates curl tar jq gnupg2 lsb-release certbot openssl python3 python3-yaml
+
+command -v python3 >/dev/null 2>&1 || die "Python 3 is required to configure the Wings Docker network subnet."
 
 log 'Installing Docker...'
 
@@ -872,6 +874,150 @@ fi
 
 [[ -s /etc/pterodactyl/config.yml ]] || die "Wings did not create /etc/pterodactyl/config.yml."
 
+configure_wings_docker_network() {
+    local config_file='/etc/pterodactyl/config.yml'
+
+    python3 - "$config_file" <<'PY'
+import ipaddress
+import json
+import os
+import secrets
+import subprocess
+import sys
+import yaml
+
+
+def run(command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=20).stdout or ''
+    except Exception:
+        return ''
+
+
+path = sys.argv[1]
+
+with open(path, 'r', encoding='utf-8') as handle:
+    data = yaml.safe_load(handle) or {}
+
+if not isinstance(data, dict):
+    raise SystemExit('config.yml is not a YAML mapping')
+
+docker = data.setdefault('docker', {})
+if not isinstance(docker, dict):
+    docker = {}
+    data['docker'] = docker
+
+network = docker.setdefault('network', {})
+if not isinstance(network, dict):
+    network = {}
+    docker['network'] = network
+
+network_name = str(network.get('name') or 'pterodactyl_nw')
+
+used_networks = []
+
+for network_id in run(['docker', 'network', 'ls', '-q']).split():
+    raw = run(['docker', 'network', 'inspect', '--format', '{{range .IPAM.Config}}{{.Subnet}} {{end}}', network_id])
+    for token in raw.split():
+        try:
+            used_networks.append(ipaddress.ip_network(token, strict=False))
+        except ValueError:
+            pass
+
+for line in run(['ip', '-4', 'route', 'show']).splitlines():
+    for token in line.split():
+        if '/' in token:
+            try:
+                used_networks.append(ipaddress.ip_network(token, strict=False))
+            except ValueError:
+                pass
+
+existing_v4 = None
+existing_v6 = None
+existing_raw = run(['docker', 'network', 'inspect', '--format', '{{json .IPAM.Config}}', network_name]).strip()
+
+if existing_raw:
+    try:
+        configs = json.loads(existing_raw.splitlines()[0]) or []
+    except Exception:
+        configs = []
+
+    for item in configs:
+        subnet = item.get('Subnet') if isinstance(item, dict) else None
+        if not isinstance(subnet, str) or subnet == '':
+            continue
+        try:
+            parsed = ipaddress.ip_network(subnet, strict=False)
+        except ValueError:
+            continue
+        gateway = item.get('Gateway') if isinstance(item, dict) else None
+        if not isinstance(gateway, str) or gateway == '':
+            gateway = str(next(parsed.hosts()))
+        if parsed.version == 4 and existing_v4 is None:
+            existing_v4 = (parsed, gateway)
+        elif parsed.version == 6 and existing_v6 is None:
+            existing_v6 = (parsed, gateway)
+
+if existing_v4 is not None:
+    chosen, gateway = existing_v4
+else:
+    candidates = [ipaddress.ip_network(f'172.{block}.0.0/16') for block in range(24, 32)]
+    candidates += [ipaddress.ip_network(f'10.{block}.0.0/16') for block in range(240, 256)]
+    candidates += [ipaddress.ip_network(f'172.{block}.0.0/16') for block in range(16, 24)]
+    candidates += [ipaddress.ip_network(f'192.168.{block}.0/24') for block in range(250, 256)]
+
+    chosen = None
+    for candidate in candidates:
+        if not any(candidate.overlaps(used) for used in used_networks if used.version == 4 and not used.is_loopback):
+            chosen = candidate
+            break
+
+    if chosen is None:
+        raise SystemExit('Could not find a free private IPv4 subnet for the Wings Docker network.')
+
+    gateway = str(next(chosen.hosts()))
+
+if existing_v6 is not None:
+    v6_network, v6_gateway = existing_v6
+    v6_subnet = str(v6_network)
+    v6_gateway = str(v6_gateway)
+else:
+    prefix_hex = f'{secrets.randbits(40):010x}'
+    v6_subnet = f'fd{prefix_hex[0:2]}:{prefix_hex[2:6]}:{prefix_hex[6:10]}::/64'
+    v6_gateway = f'fd{prefix_hex[0:2]}:{prefix_hex[2:6]}:{prefix_hex[6:10]}::1'
+
+network['interface'] = str(gateway)
+interfaces = network.setdefault('interfaces', {})
+if not isinstance(interfaces, dict):
+    interfaces = {}
+    network['interfaces'] = interfaces
+v4 = interfaces.setdefault('v4', {})
+if not isinstance(v4, dict):
+    v4 = {}
+    interfaces['v4'] = v4
+v4['subnet'] = str(chosen)
+v4['gateway'] = str(gateway)
+v6 = interfaces.setdefault('v6', {})
+if not isinstance(v6, dict):
+    v6 = {}
+    interfaces['v6'] = v6
+v6['subnet'] = v6_subnet
+v6['gateway'] = v6_gateway
+
+temp_path = path + '.tmp'
+with open(temp_path, 'w', encoding='utf-8') as handle:
+    yaml.safe_dump(data, handle, sort_keys=False, default_flow_style=False)
+os.chmod(temp_path, 0o600)
+os.replace(temp_path, path)
+
+print(f'Wings Docker network {network_name}: subnet {chosen}, gateway {gateway}')
+PY
+}
+
+log 'Configuring a free Docker network subnet for Wings...'
+docker_network_label=$(configure_wings_docker_network) || die "Could not configure the Wings Docker network subnet."
+[[ -n "$docker_network_label" ]] && log "$docker_network_label"
+
 log 'Creating and starting the Wings service...'
 cat > /etc/systemd/system/wings.service <<'UNIT'
 [Unit]
@@ -901,6 +1047,7 @@ install -d -m 0755 /var/run/wings
 systemctl daemon-reload
 systemctl enable --now docker.service >/dev/null
 systemctl enable wings.service >/dev/null
+systemctl reset-failed wings.service >/dev/null 2>&1 || true
 systemctl restart wings.service
 sleep 3
 
@@ -959,6 +1106,7 @@ cat <<EOF
  Allocations:           $([[ "$SKIP_ALLOCATIONS" -eq 1 ]] && printf '%s' "${ALLOCATION_SKIP_LABEL:-disabled}" || printf '%s @ %s' "$ALLOCATION_PORTS" "$ALLOCATION_IP")
  Wings service:         wings.service (active)
  Wings config:          /etc/pterodactyl/config.yml
+ Docker network:        ${docker_network_label:-auto}
 ========================================================================
 
 If your provider has an external firewall/security group, allow inbound TCP ports
