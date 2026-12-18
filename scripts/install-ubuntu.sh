@@ -72,18 +72,22 @@ Usage:
   sudo bash pterodactyl-installer-ubuntu.sh
 
 With no arguments, the installer automatically installs the Panel and all required
-services, detects this server's public IPv4 address for the Panel URL (HTTP), and
-prompts in the terminal for the root administrator email and password.
+services, detects this server's public IPv4 address as the default Panel URL (HTTP),
+prompts in the terminal for an optional custom Panel domain/URL (press Enter to keep
+the detected default, or enter e.g. panel.example.com or https://cloud.example.com for
+automatic HTTPS), then prompts for the root administrator email and password.
 
 Installs this customized Pterodactyl Panel (including its compiled frontend) on a
 fresh Ubuntu server with PHP 8.3, MariaDB, Redis, NGINX, a queue worker, and the
-scheduler. The installer does not install Wings.
+scheduler. It also creates a default location and a node deployment API key, and prints
+a one-command node installer for new VPS servers. The installer does not install Wings
+on the Panel server itself.
 
 Options:
   --domain HOST            Optional public hostname for the Panel, e.g. panel.example.com.
                            Point its DNS A/AAAA record at this server before running.
-                           Alternatively pass --panel-url. When both are omitted, the
-                           server's public IPv4 is detected and HTTPS is skipped.
+                           Alternatively pass --panel-url. The terminal prompt is skipped
+                           when either option is supplied.
   --panel-url URL, --url URL
                            Optional Panel URL or hostname, e.g. https://panel.example.com.
                            HTTPS is requested automatically for a hostname; use
@@ -100,9 +104,9 @@ Options:
                            Initial root administrator password (minimum 8 characters).
                            Prompted for in an interactive terminal when omitted; leave
                            the prompt blank to generate a strong password.
-  --non-interactive        Do not prompt for the administrator email or password.
-                           Use the documented defaults and auto-generate a password.
-                           With an auto-detected IP, --admin-email is required.
+  --non-interactive        Do not prompt for the Panel domain/URL, administrator email,
+                           or password. Use the documented defaults and auto-generate a
+                           password. With an auto-detected IP, --admin-email is required.
   --admin-username NAME    Initial root administrator username. Default: admin.
   --db-name NAME           Database name. Default: panel.
   --db-user USER           Database username. Default: pterodactyl.
@@ -256,18 +260,71 @@ detect_public_ipv4() {
     return 1
 }
 
+TTY_INTERACTIVE=0
+
+if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
+    TTY_INTERACTIVE=1
+    ensure_foreground_tty
+fi
+
 if [[ -z "$DOMAIN" && -z "$PANEL_URL_INPUT" ]]; then
     log 'Detecting this server public IPv4 address...'
     detected_ip=$(detect_public_ipv4 || true)
 
-    if [[ -z "$detected_ip" ]]; then
-        die "Could not detect this server's public IPv4 address automatically. Pass --panel-url https://panel.example.com or --panel-url http://<server-ip> and try again."
-    fi
+    if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
+        default_panel_url=''
 
-    DOMAIN=$detected_ip
-    SKIP_SSL=1
-    AUTO_DETECTED_PANEL_IP=1
-    log "Using detected address: $detected_ip"
+        if [[ -n "$detected_ip" ]]; then
+            default_panel_url="http://$detected_ip"
+        fi
+
+        while true; do
+            panel_address_answer=''
+
+            if [[ -n "$default_panel_url" ]]; then
+                printf '\nPanel domain or URL [%s] (or type panel.example.com / https://cloud.example.com): ' "$default_panel_url" > /dev/tty
+            else
+                printf '\nPanel domain or URL (e.g. panel.example.com or https://cloud.example.com): ' > /dev/tty
+            fi
+
+            IFS= read -r panel_address_answer < /dev/tty || panel_address_answer=''
+            panel_address_answer=$(printf '%s' "$panel_address_answer" | tr -d '[:space:]')
+
+            if [[ -z "$panel_address_answer" ]]; then
+                if [[ -n "$detected_ip" ]]; then
+                    DOMAIN=$detected_ip
+                    SKIP_SSL=1
+                    AUTO_DETECTED_PANEL_IP=1
+                    log "Using default address: http://$detected_ip"
+                    break
+                fi
+
+                printf 'Please enter a domain name or URL.\n' > /dev/tty
+                continue
+            fi
+
+            if [[ ! "$panel_address_answer" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// ]]; then
+                if [[ "$panel_address_answer" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$panel_address_answer" == 'localhost' ]]; then
+                    panel_address_answer="http://$panel_address_answer"
+                else
+                    panel_address_answer="https://$panel_address_answer"
+                fi
+            fi
+
+            PANEL_URL_INPUT=$panel_address_answer
+            log "Using custom Panel URL: $PANEL_URL_INPUT"
+            break
+        done
+    else
+        if [[ -z "$detected_ip" ]]; then
+            die "Could not detect this server's public IPv4 address automatically. Pass --panel-url https://panel.example.com or --panel-url http://<server-ip> and try again."
+        fi
+
+        DOMAIN=$detected_ip
+        SKIP_SSL=1
+        AUTO_DETECTED_PANEL_IP=1
+        log "Using detected address: $detected_ip"
+    fi
 fi
 
 # Validate options before touching the system.
@@ -389,9 +446,7 @@ fi
 
 # The GitHub one-liner pipes the bootstrap to bash, so ask on the controlling terminal
 # instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
-if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
-    ensure_foreground_tty
-
+if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
     if [[ -z "$ADMIN_EMAIL" || -z "$ADMIN_PASSWORD" ]]; then
         printf '\nAdministrator account setup (type your answer and press Enter):\n' > /dev/tty
     fi
@@ -531,7 +586,7 @@ if [[ "$WANT_SSL" -eq 1 ]]; then
 fi
 
 if [[ "$AUTO_DETECTED_PANEL_IP" -eq 1 ]]; then
-    log "No --panel-url provided; using auto-detected public IPv4 address http://$DOMAIN (HTTP only)."
+    log "Using auto-detected public IPv4 address http://$DOMAIN (HTTP only)."
 fi
 
 log "Installing the customized Pterodactyl Panel on Ubuntu ${VERSION_ID}."
@@ -678,6 +733,19 @@ log 'Creating the first root administrator...'
     --password="$ADMIN_PASSWORD" \
     --admin=1 \
     --no-interaction
+
+log 'Creating the default location...'
+if ! "$PHP_BIN" artisan p:location:make --short=default --long='Default Location' --no-interaction >/dev/null; then
+    warn 'The default location could not be created automatically; the node installer will try to create one through the API.'
+fi
+
+log 'Creating the node deployment API key...'
+DEPLOY_KEY=$("$PHP_BIN" artisan p:node:deploy-key --memo='Automated node deployment key' --no-interaction 2>/dev/null | tr -d '\r' | tail -n 1 || true)
+
+if [[ "$DEPLOY_KEY" != ptla_* ]]; then
+    DEPLOY_KEY=''
+    warn 'The node deployment API key could not be created automatically. Create an Application API key with nodes, allocations, and locations read/write permissions in the admin area.'
+fi
 
 log 'Configuring NGINX...'
 NGINX_SITE='/etc/nginx/sites-available/pterodactyl.conf'
@@ -827,9 +895,16 @@ Database name: $DB_NAME
 Database user: $DB_USER
 Database password: $DB_PASSWORD
 Redis: 127.0.0.1:6379
+Node deployment API key: ${DEPLOY_KEY:-not created}
 EOF
 chmod 600 "$CREDENTIAL_FILE"
 umask 022
+
+if [[ -n "$DEPLOY_KEY" ]]; then
+    NODE_DEPLOY_COMMAND="curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --panel-url $FINAL_URL --api-key $DEPLOY_KEY"
+else
+    NODE_DEPLOY_COMMAND='Create an Application API key in Admin -> Application API (nodes, allocations, locations read/write), then run install-node.sh with --panel-url and --api-key.'
+fi
 
 HTTP_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -H "Host: $DOMAIN" http://127.0.0.1/ || true)
 
@@ -854,6 +929,7 @@ cat <<EOF
  Database user:         $DB_USER
  Database password:     $DB_PASSWORD
  Redis:                 127.0.0.1:6379
+ Node deploy API key:   ${DEPLOY_KEY:-not created}
 
  Install directory:     $INSTALL_DIR
  PHP version:           8.3
@@ -862,13 +938,21 @@ cat <<EOF
  Credentials file:      $CREDENTIAL_FILE (root-only, chmod 600)
 ========================================================================
 
+Create a node on a new Ubuntu/Debian VPS with one command (creates the node in
+the Panel, installs Docker + Wings, configures it, adds allocations, and starts it):
+  $NODE_DEPLOY_COMMAND
+
+Node command defaults: auto-detected public IPv4 (HTTP), first/default location,
+detected RAM/disk limits, ports 25565-25600. For a node domain with automatic HTTPS,
+append: --fqdn node.example.com
+
 Next steps:
   1. Open $FINAL_URL and sign in with the administrator account above.
   2. Change the administrator password and delete $CREDENTIAL_FILE after saving it.
   3. Back up the APP_KEY in $INSTALL_DIR/.env; losing it makes encrypted data unrecoverable.
   4. Configure SMTP mail in Admin settings or in .env (mail currently logs instead of sending).
   5. If a firewall is enabled, allow web traffic: sudo ufw allow 'Nginx Full'.
-  6. Install Wings on each game-server node separately; this installer only installs the Panel.
+  6. Run the node command above on each new game-server VPS; see docs/INSTALL-NODE.md.
 EOF
 
 exit 0

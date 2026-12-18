@@ -1,0 +1,92 @@
+# One-command Wings node installation for a new VPS
+
+Create a new Pterodactyl Wings node (for game servers) on a fresh Ubuntu or Debian VPS with a single command. The command registers the node in your Panel automatically, installs Docker and Wings, writes `/etc/pterodactyl/config.yml`, adds server allocations, and starts `wings.service`.
+
+Repository: [saolyhour404-dev/pterodactyl-panel-custom](https://github.com/saolyhour404-dev/pterodactyl-panel-custom)
+
+## Requirements
+
+- A **fresh VPS** running Ubuntu 22.04, 24.04, or 26.04, or Debian 12 or 13, with `root`/`sudo` access and systemd. KVM virtualization is recommended; OpenVZ/LXC may not run Docker/Wings.
+- Outbound internet access to GitHub (Wings download and Docker install script), Ubuntu/Debian package repositories, and your Panel URL.
+- A **Panel URL** and an **Application API key** with read/write permissions for nodes, allocations, and locations.
+  - If you installed the Panel with this repository’s one-command installer, it already created a default location and a node deployment API key, saved the key to `/root/pterodactyl-install-credentials.txt` (root-only), and printed a complete ready-to-run node command in the final summary.
+  - For an existing Panel, create an Application API key under **Admin → Application API** with **Nodes**, **Allocations**, and **Locations** set to **Read & Write** (or run `php artisan p:node:deploy-key` on the Panel server as root).
+- If the Panel is served over HTTPS, use a **domain for the node** (for example `node.example.com`) with an A/AAAA DNS record pointing to the new VPS so Wings can use automatic Let's Encrypt HTTPS. Browsers block the server console on an HTTP node loaded from an HTTPS Panel. Ports **80**, **8080**, **2022**, and your game allocation ports must be reachable.
+
+## One command on the new VPS
+
+Use the command printed by the Panel installer, or build it from your Panel URL and deploy key:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
+  --panel-url https://panel.example.com --api-key ptla_your_deploy_key
+```
+
+With no extra flags, the installer:
+
+1. Installs required packages and Docker.
+2. Downloads the latest Wings binary for the server CPU architecture (`amd64` or `arm64`).
+3. Uses the Panel Application API to find the first location, or creates a default location (`short: default`) when none exists.
+4. Creates the node in the Panel with auto-detected defaults: public IPv4 FQDN over HTTP, detected RAM for the memory limit, detected root filesystem size for the disk limit, daemon port `8080`, SFTP port `2022`, and base directory `/var/lib/pterodactyl/volumes`.
+5. Adds allocations on the detected public IPv4 using ports `25565-25600` (change with `--allocations`).
+6. Runs `wings configure` from the Panel to write `/etc/pterodactyl/config.yml`, installs the `wings.service` systemd unit, starts Wings, and verifies that the service is active.
+7. Opens the required ports automatically if UFW is active. If your VPS provider has an external firewall/security group, also allow TCP `8080`, TCP `2022`, and your allocation ports (TCP and UDP) there.
+
+The final output prints the node ID, name, location ID, connection address, limits, allocations, and service status.
+
+## Node with a custom domain and automatic HTTPS
+
+When the Panel uses HTTPS, give the node its own domain and point its DNS A/AAAA record at the new VPS before running the command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
+  --panel-url https://panel.example.com --api-key ptla_your_deploy_key \
+  --fqdn node.example.com \
+  --name "Node 1"
+```
+
+Because `--fqdn node.example.com` is a hostname, Wings uses HTTPS automatically: the installer runs Certbot (`certonly --standalone`) to obtain `/etc/letsencrypt/live/node.example.com/`, creates the node in the Panel with scheme `https`, and Wings serves its API on `https://node.example.com:8080`. Port 80 must be reachable during certificate issuance.
+
+Useful related options:
+
+- `--email you@example.com` — Let's Encrypt contact email (defaults to `admin@<fqdn>`).
+- `--skip-ssl` / `--http` — force HTTP for Wings, even with a hostname.
+- `--ssl` / `--https` — force HTTPS (requires a domain `--fqdn`, not an IP).
+- IP-based node defaults to HTTP; pass `--skip-ssl` explicitly if the IP is not a public domain. Pass `--fqdn <server-public-ip>` or rely on auto-detection to use the detected public IPv4.
+
+## Common options
+
+Run with `--help` for the full list.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--panel-url URL` | required | Panel URL, e.g. `https://panel.example.com` or `http://203.0.113.10`. |
+| `--api-key TOKEN` | required | Application API key with nodes, allocations, and locations read/write (or `PANEL_API_KEY` env var). |
+| `--name NAME` | server hostname | Node name shown in the Panel. |
+| `--fqdn HOST` / `--domain HOST` | detected public IPv4 | Node hostname or IP used by the Panel/browsers to reach Wings. |
+| `--location ID` | first location or creates `default` | Existing location ID for the node. |
+| `--memory MB` | detected total RAM | Node memory limit in MB. |
+| `--disk MB` | detected root filesystem size | Node disk limit in MB. |
+| `--overallocate-memory N` | `0` | Memory overallocation percentage, or `-1`. |
+| `--overallocate-disk N` | `0` | Disk overallocation percentage, or `-1`. |
+| `--allocations PORTS` | `25565-25600` | Comma-separated ports/ranges, e.g. `25565,25570-25600`. |
+| `--allocation-ip IP` | detected public IPv4 | IP/CIDR/hostname used for allocations (override for NAT/internal IP setups). |
+| `--allocation-alias NAME` | none | Optional alias shown for allocations. |
+| `--no-allocations` | off | Skip creating allocations automatically. |
+| `--daemon-port PORT` | `8080` | Wings API port. |
+| `--sftp-port PORT` | `2022` | Wings SFTP port. |
+| `--daemon-base PATH` | `/var/lib/pterodactyl/volumes` | Base directory for server files. |
+| `--behind-proxy` | off | Mark the node behind a proxy; Wings SSL is disabled when set. |
+| `--node-id ID` | none | Reuse an existing Panel node ID instead of creating a new node (useful to finish a retry). |
+
+Environment variables are also supported for automation: `PANEL_URL`, `PANEL_API_KEY`, `NODE_NAME`, `NODE_FQDN`, `NODE_MEMORY`, `NODE_DISK`, `NODE_LOCATION_ID`, `ALLOCATION_IP`, `ALLOCATION_PORTS`, `CERT_EMAIL`, and `NODE_ID`.
+
+## Notes and troubleshooting
+
+- **Default HTTP node with an HTTPS Panel:** the console will be blocked as mixed content. Use a node domain with `--fqdn node.example.com` so Wings uses HTTPS.
+- **Certificate fails:** confirm the node domain’s DNS A/AAAA record points to this VPS and port 80 is open, then rerun the same command. If you created the node already, rerun with `--node-id <id>` or delete the node in the Panel and run again.
+- **Partial failure / retry:** if node creation succeeded but a later step failed, rerun with `--node-id <created node id>` (and `--no-allocations` if allocations already exist) to finish configuring Wings without creating a duplicate node. Allocations are idempotent.
+- **Wings failed to start:** check `journalctl -u wings -n 100 --no-pager` or `systemctl status wings`. The common causes are an HTTPS certificate missing at `/etc/letsencrypt/live/<fqdn>/`, port `8080`/`2022` already in use, or Docker not running.
+- **Panel cannot reach Wings:** verify the node FQDN and scheme in the Panel match `/etc/pterodactyl/config.yml`, and that any provider firewall allows TCP `8080`. If the node is behind a proxy, pass `--behind-proxy`.
+- **Allocations behind NAT:** the public IPv4 is used by default. For private/NAT setups pass `--allocation-ip <internal-ip>` (and configure port forwarding) or use the Panel admin area to add allocations.
+- **Changing the node later:** edit settings in the Panel under **Admin → Nodes**; Wings fetches updated server configuration from the Panel automatically. If the node token or FQDN/scheme changes, rerun the `wings configure` command shown in the node's **Configuration** tab with `--override`.

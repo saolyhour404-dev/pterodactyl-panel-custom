@@ -51,9 +51,9 @@ jobs:
           sudo bash pterodactyl-installer-ubuntu.sh
           ```
 
-          It automatically installs and configures everything, detects the server's public IPv4 address over HTTP, and prompts in the terminal for the administrator email and password. Add `--panel-url https://panel.example.com --email you@example.com` for a custom domain with automatic HTTPS.
+          It automatically installs and configures everything, detects the server's public IPv4 address as the default URL, prompts in the terminal for an optional custom Panel domain/URL (press Enter for the default, or enter e.g. `panel.example.com` / `cloud.example.com` for automatic HTTPS), then prompts for the administrator email and password. The final summary prints a generated node deployment API key and a ready-to-run one-command node installer for new VPS servers.
 
-          See docs/INSTALL-UBUNTU.md for requirements and options.
+          See docs/INSTALL-UBUNTU.md and docs/INSTALL-NODE.md for requirements and options.
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \

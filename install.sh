@@ -22,9 +22,12 @@ Run as root (no extra arguments needed):
   curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash
 
 With no arguments, the installer auto-installs and sets up everything, detects this
-server's public IPv4 address and serves the Panel there over HTTP, then asks in your
-terminal for the root administrator email and password. Leave the password prompt
-blank to auto-generate one.
+server's public IPv4 address as the default Panel URL, asks in your terminal for an
+optional custom Panel domain/URL (press Enter to keep the detected HTTP default, or
+enter e.g. panel.example.com / cloud.example.com / https://panel.example.com for
+automatic HTTPS), then asks for the root administrator email and password. Leave the
+password prompt blank to auto-generate one. The final summary prints the admin and
+database credentials plus a ready one-command installer for setting up a new node VPS.
 
 Optional arguments (append `-s -- ...` to the one-liner) let you choose a hostname and
 automatic Let's Encrypt HTTPS:

@@ -51,11 +51,14 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
 
 The command downloads the latest installer release, verifies its SHA-256 checksum, then automatically installs and
 configures PHP, MariaDB, Redis, NGINX, the compiled Panel frontend, banner settings, and admin console. With no
-arguments it detects the server's public IPv4 address and serves the Panel there over HTTP. During installation, the
-terminal prompts for the administrator email and password (type the password twice, or leave it blank to auto-generate
-one). The final summary prints the administrator and database credentials.
+arguments it detects the server's public IPv4 address as the default Panel URL and serves the Panel there over HTTP.
+During installation, the terminal prompts for an optional custom Panel domain/URL (press Enter to keep the detected
+default, or enter a domain such as `panel.example.com` / `cloud.example.com` / `https://panel.example.com` for automatic
+Let's Encrypt HTTPS), then for the administrator email and password (type the password twice, or leave it blank to
+auto-generate one). The final summary prints the administrator and database credentials, a generated node deployment
+API key, and a ready-to-run one-command node installer.
 
-To use a custom domain with an automatic Let's Encrypt certificate, pass it as an option:
+You can also pass a custom domain/URL directly:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
@@ -64,6 +67,23 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
 You can pre-set the admin login with `--admin-email` / `--admin-password`, or use `--non-interactive` to skip the
 prompts. See the [Ubuntu installation guide](docs/INSTALL-UBUNTU.md) for requirements, HTTPS/IP options, and
 post-install steps.
+
+## One-command node (new VPS) installation
+
+The Panel installation creates a default location, a node deployment API key, and prints a complete one-command
+installer for each new Ubuntu/Debian VPS. Run the printed command on the new VPS (or use an Application API key with
+nodes, allocations, and locations read/write permissions):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
+  --panel-url https://panel.example.com --api-key ptla_your_deploy_key
+```
+
+This single command registers a new node in the Panel, installs Docker and Wings, creates the node configuration,
+adds default allocations (`25565-25600`), and starts `wings.service`. Defaults are auto-detected: public IPv4 (HTTP),
+first/default location, RAM/disk limits, ports `25565-25600`. For a node with a domain and automatic Let's Encrypt HTTPS,
+append `--fqdn node.example.com` (point its DNS A/AAAA record at the new VPS first). See the
+[node installation guide](docs/INSTALL-NODE.md) for options and requirements.
 
 ## Sponsors
 

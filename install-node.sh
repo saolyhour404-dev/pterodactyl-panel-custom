@@ -1,0 +1,843 @@
+#!/usr/bin/env bash
+# One-command Pterodactyl Wings node installer for a fresh Ubuntu or Debian VPS.
+# It registers a new node in the Panel through the Application API, installs Docker and
+# Wings, writes the node configuration, creates allocations, and starts the Wings service.
+set -Eeuo pipefail
+
+PANEL_URL="${PANEL_URL:-}"
+API_KEY="${PANEL_API_KEY:-}"
+NODE_NAME="${NODE_NAME:-}"
+NODE_DESCRIPTION='Deployed with the one-command Pterodactyl node installer'
+NODE_FQDN="${NODE_FQDN:-}"
+NODE_SCHEME=''
+NODE_LOCATION_ID="${NODE_LOCATION_ID:-}"
+LOCATION_SHORT='default'
+LOCATION_LONG='Default Location'
+NODE_MEMORY="${NODE_MEMORY:-}"
+NODE_DISK="${NODE_DISK:-}"
+MEMORY_OVERALLOCATE=0
+DISK_OVERALLOCATE=0
+UPLOAD_SIZE=100
+DAEMON_PORT=8080
+SFTP_PORT=2022
+DAEMON_BASE='/var/lib/pterodactyl/volumes'
+ALLOCATION_IP="${ALLOCATION_IP:-}"
+ALLOCATION_PORTS="${ALLOCATION_PORTS:-25565-25600}"
+ALLOCATION_ALIAS=''
+CERT_EMAIL="${CERT_EMAIL:-}"
+SKIP_SSL=0
+FORCE_SSL=0
+BEHIND_PROXY=0
+SKIP_ALLOCATIONS=0
+NODE_ID_OVERRIDE="${NODE_ID:-}"
+TMP_DIR=''
+DETECTED_IP=''
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mWarning:\033[0m %s\n' "$*" >&2; }
+die() { trap - ERR; printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
+
+cleanup() {
+    local status=$?
+    if [[ -n "${TMP_DIR:-}" && -d "$TMP_DIR" ]]; then
+        rm -rf -- "$TMP_DIR" || true
+    fi
+    return "$status"
+}
+trap cleanup EXIT
+trap 'printf "\n\033[1;31mError:\033[0m command failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+usage() {
+    cat <<'EOF'
+Usage:
+  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --panel-url https://panel.example.com --api-key ptla_xxx
+
+Installs Pterodactyl Wings on a fresh Ubuntu 22.04/24.04/26.04 or Debian 12/13 VPS
+and registers it as a new node in the Panel in one command. It installs Docker and
+Wings, creates/selects a location, creates the node through the Panel Application API,
+writes /etc/pterodactyl/config.yml, adds allocations, and enables the wings service.
+
+Required:
+  --panel-url URL          Panel URL, e.g. https://panel.example.com or http://203.0.113.10.
+  --api-key TOKEN          Panel Application API key with nodes, allocations, and locations
+                           read/write permissions. The Panel installer prints a ready key
+                           and node command in its final summary (also in
+                           /root/pterodactyl-install-credentials.txt). May also be set with
+                           the PANEL_API_KEY environment variable.
+
+Node defaults and optional settings:
+  --name NAME              Node name in the Panel. Default: this server's hostname.
+  --description TEXT       Node description.
+  --fqdn HOST, --domain HOST
+                           Node hostname/IP used by the Panel and browsers to reach Wings.
+                           Default: this server's detected public IPv4 (HTTP). Use a domain
+                           such as node.example.com (DNS A record pointing here) for
+                           automatic Let's Encrypt HTTPS when the Panel uses HTTPS.
+  --ssl, --https           Force HTTPS for Wings. Requires a domain --fqdn and obtains a
+                           Let's Encrypt certificate with Certbot (port 80 must be reachable).
+  --skip-ssl, --http       Use HTTP for Wings even with a domain name.
+  --email EMAIL            Let's Encrypt contact email for --fqdn HTTPS. Default: admin@<fqdn>.
+  --location ID            Existing location ID to place the node in. Default: first location,
+                           or create the location below when none exists.
+  --location-short NAME    Location short name created when needed. Default: default.
+  --location-long TEXT     Location description created when needed.
+  --memory MB              Node memory limit in MB. Default: detected server RAM.
+  --disk MB                Node disk limit in MB. Default: detected root filesystem size.
+  --overallocate-memory N  Memory overallocation percentage or -1. Default: 0.
+  --overallocate-disk N    Disk overallocation percentage or -1. Default: 0.
+  --upload-size MB         Max file upload size. Default: 100.
+  --daemon-port PORT       Wings API port. Default: 8080.
+  --sftp-port PORT         Wings SFTP port. Default: 2022.
+  --daemon-base PATH       Server data directory. Default: /var/lib/pterodactyl/volumes.
+  --allocation-ip IP       IP/CIDR/hostname for server allocations. Default: detected public IP.
+  --allocations PORTS      Comma-separated ports/ranges, e.g. "25565,25570-25600".
+                           Default: 25565-25600.
+  --allocation-alias NAME  Optional IP alias for allocations.
+  --no-allocations         Do not create allocations automatically.
+  --behind-proxy           Mark the node as behind a proxy in the Panel.
+  --node-id ID             Use an existing Panel node ID instead of creating a new node
+                           (useful to finish a retry after a partial failure).
+  -h, --help               Show this help and exit.
+
+Environment variables: PANEL_URL, PANEL_API_KEY, NODE_NAME, NODE_FQDN, NODE_MEMORY,
+NODE_DISK, NODE_LOCATION_ID, ALLOCATION_IP, ALLOCATION_PORTS, CERT_EMAIL, NODE_ID.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    arg=$1
+    shift
+
+    case "$arg" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --*=*)
+            opt=${arg%%=*}
+            value=${arg#*=}
+            inline=1
+            ;;
+        --*)
+            opt=$arg
+            value=''
+            inline=0
+            ;;
+        *)
+            die "Unknown argument: $arg. Run with --help for usage."
+            ;;
+    esac
+
+    case "$opt" in
+        --panel-url|--url|--api-key|--token|--name|--description|--fqdn|--domain|--scheme|--email|--location|--location-short|--location-long|--memory|--disk|--overallocate-memory|--overallocate-disk|--upload-size|--daemon-port|--sftp-port|--daemon-base|--allocation-ip|--allocations|--ports|--allocation-alias|--node-id)
+            if [[ "$inline" -eq 0 ]]; then
+                [[ $# -gt 0 ]] || die "Option $opt requires a value."
+                value=$1
+                shift
+            fi
+
+            case "$opt" in
+                --panel-url|--url) PANEL_URL=$value ;;
+                --api-key|--token) API_KEY=$value ;;
+                --name) NODE_NAME=$value ;;
+                --description) NODE_DESCRIPTION=$value ;;
+                --fqdn|--domain) NODE_FQDN=$value ;;
+                --scheme) NODE_SCHEME=${value,,} ;;
+                --email) CERT_EMAIL=$value ;;
+                --location) NODE_LOCATION_ID=$value ;;
+                --location-short) LOCATION_SHORT=$value ;;
+                --location-long) LOCATION_LONG=$value ;;
+                --memory) NODE_MEMORY=$value ;;
+                --disk) NODE_DISK=$value ;;
+                --overallocate-memory) MEMORY_OVERALLOCATE=$value ;;
+                --overallocate-disk) DISK_OVERALLOCATE=$value ;;
+                --upload-size) UPLOAD_SIZE=$value ;;
+                --daemon-port) DAEMON_PORT=$value ;;
+                --sftp-port) SFTP_PORT=$value ;;
+                --daemon-base) DAEMON_BASE=$value ;;
+                --allocation-ip) ALLOCATION_IP=$value ;;
+                --allocations|--ports) ALLOCATION_PORTS=$value ;;
+                --allocation-alias) ALLOCATION_ALIAS=$value ;;
+                --node-id) NODE_ID_OVERRIDE=$value ;;
+            esac
+            ;;
+        --ssl|--https)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            FORCE_SSL=1
+            ;;
+        --skip-ssl|--no-ssl|--http)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            SKIP_SSL=1
+            ;;
+        --no-allocations)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            SKIP_ALLOCATIONS=1
+            ;;
+        --behind-proxy)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            BEHIND_PROXY=1
+            ;;
+        *)
+            die "Unknown option: $opt. Run with --help for usage."
+            ;;
+    esac
+done
+
+if [[ -z "$PANEL_URL" ]]; then
+    die "--panel-url is required. Example: --panel-url https://panel.example.com"
+fi
+
+if [[ -z "$API_KEY" ]]; then
+    die "--api-key is required. Use the node deploy key printed by the Panel installer, or create an Application API key with nodes, allocations, and locations read/write permissions."
+fi
+
+if [[ ! "$PANEL_URL" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// ]]; then
+    PANEL_URL="https://$PANEL_URL"
+fi
+
+PANEL_URL=${PANEL_URL%/}
+PANEL_SCHEME=${PANEL_URL%%://*}
+PANEL_SCHEME=${PANEL_SCHEME,,}
+
+if [[ "$PANEL_SCHEME" != 'http' && "$PANEL_SCHEME" != 'https' ]]; then
+    die "Invalid --panel-url '$PANEL_URL'. Use http:// or https://."
+fi
+
+PANEL_HOST_PART=${PANEL_URL#*://}
+
+if [[ ! "$PANEL_HOST_PART" =~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]]; then
+    die "Invalid --panel-url '$PANEL_URL'. Use a URL such as https://panel.example.com without a path or query."
+fi
+
+if [[ "$FORCE_SSL" -eq 1 && "$SKIP_SSL" -eq 1 ]]; then
+    die "Use only one of --ssl/--https or --skip-ssl/--http."
+fi
+
+if [[ ! "$DAEMON_PORT" =~ ^[0-9]{1,5}$ || "$DAEMON_PORT" -lt 1 || "$DAEMON_PORT" -gt 65535 ]]; then
+    die "--daemon-port must be a port number between 1 and 65535."
+fi
+
+if [[ ! "$SFTP_PORT" =~ ^[0-9]{1,5}$ || "$SFTP_PORT" -lt 1 || "$SFTP_PORT" -gt 65535 ]]; then
+    die "--sftp-port must be a port number between 1 and 65535."
+fi
+
+[[ "$DAEMON_PORT" != "$SFTP_PORT" ]] || die "--daemon-port and --sftp-port must be different."
+
+if [[ ! "$DAEMON_BASE" =~ ^/[A-Za-z0-9._/-]+$ || "$DAEMON_BASE" == *'/../'* || "$DAEMON_BASE" == *'/..' ]]; then
+    die "Invalid --daemon-base '$DAEMON_BASE'. Use an absolute path such as /var/lib/pterodactyl/volumes."
+fi
+
+if [[ ! "$MEMORY_OVERALLOCATE" =~ ^-?[0-9]+$ || "$MEMORY_OVERALLOCATE" -lt -1 ]]; then
+    die "--overallocate-memory must be -1 or a non-negative integer."
+fi
+
+if [[ ! "$DISK_OVERALLOCATE" =~ ^-?[0-9]+$ || "$DISK_OVERALLOCATE" -lt -1 ]]; then
+    die "--overallocate-disk must be -1 or a non-negative integer."
+fi
+
+if [[ ! "$UPLOAD_SIZE" =~ ^[0-9]{1,6}$ || "$UPLOAD_SIZE" -lt 1 ]]; then
+    die "--upload-size must be a positive number of megabytes."
+fi
+
+if [[ -n "$NODE_MEMORY" && ! "$NODE_MEMORY" =~ ^[0-9]{1,9}$ || -n "$NODE_MEMORY" && "$NODE_MEMORY" -lt 1 ]]; then
+    die "--memory must be a positive number of megabytes."
+fi
+
+if [[ -n "$NODE_DISK" && ! "$NODE_DISK" =~ ^[0-9]{1,9}$ || -n "$NODE_DISK" && "$NODE_DISK" -lt 1 ]]; then
+    die "--disk must be a positive number of megabytes."
+fi
+
+if [[ -n "$NODE_LOCATION_ID" && ! "$NODE_LOCATION_ID" =~ ^[0-9]{1,10}$ ]]; then
+    die "--location must be a numeric location ID."
+fi
+
+if [[ -n "$NODE_ID_OVERRIDE" && ! "$NODE_ID_OVERRIDE" =~ ^[0-9]{1,10}$ ]]; then
+    die "--node-id must be a numeric node ID."
+fi
+
+if [[ "$SKIP_ALLOCATIONS" -eq 0 ]]; then
+    if [[ -z "$ALLOCATION_PORTS" ]]; then
+        die "--allocations cannot be empty. Pass --no-allocations to skip creating allocations."
+    fi
+
+    IFS=',' read -r -a PORT_ITEMS_RAW <<< "$ALLOCATION_PORTS"
+    PORT_ITEMS=()
+
+    for port_item in "${PORT_ITEMS_RAW[@]}"; do
+        port_item=${port_item//[[:space:]]/}
+
+        if [[ ! "$port_item" =~ ^[0-9]{4,5}(-[0-9]{4,5})?$ ]]; then
+            die "Invalid allocation port '$port_item'. Use ports or ranges like 25565 or 25570-25600, separated by commas."
+        fi
+
+        if [[ "$port_item" == *-* ]]; then
+            port_start=${port_item%-*}
+            port_end=${port_item#*-}
+            if (( port_start <= 1024 || port_end > 65535 || port_start > port_end || port_end - port_start + 1 > 1000 )); then
+                die "Invalid allocation port range '$port_item'. Ports must be between 1025 and 65535, ascending, and at most 1000 ports per range."
+            fi
+        else
+            if (( port_item <= 1024 || port_item > 65535 )); then
+                die "Invalid allocation port '$port_item'. Ports must be between 1025 and 65535."
+            fi
+        fi
+
+        PORT_ITEMS+=("$port_item")
+    done
+fi
+
+email_regex='^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+
+if [[ -n "$CERT_EMAIL" && ! "$CERT_EMAIL" =~ $email_regex ]]; then
+    die "Invalid --email '$CERT_EMAIL'."
+fi
+
+if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+    die "Run this installer as root: sudo bash $0 --panel-url $PANEL_URL"
+fi
+
+if [[ ! -r /etc/os-release ]]; then
+    die "Cannot read /etc/os-release. This installer supports Ubuntu 22.04/24.04/26.04 and Debian 12/13."
+fi
+
+# shellcheck disable=SC1091
+. /etc/os-release
+
+case "${ID:-}:${VERSION_ID:-}" in
+    ubuntu:22.04|ubuntu:24.04|ubuntu:26.04|debian:12|debian:13)
+        ;;
+    *)
+        die "Unsupported operating system '${PRETTY_NAME:-unknown}'. Supported: Ubuntu 22.04, 24.04, 26.04 and Debian 12 or 13."
+        ;;
+esac
+
+if [[ ! -d /run/systemd/system ]] || ! command -v systemctl >/dev/null 2>&1; then
+    die "This installer expects a normal Linux server with systemd running."
+fi
+
+case "$(uname -m)" in
+    x86_64|amd64) WINGS_ARCH='amd64' ;;
+    aarch64|arm64) WINGS_ARCH='arm64' ;;
+    *) die "Unsupported CPU architecture '$(uname -m)'. Wings downloads support amd64 and arm64." ;;
+esac
+
+if command -v systemd-detect-virt >/dev/null 2>&1; then
+    detected_virt=$(systemd-detect-virt 2>/dev/null || true)
+    case "$detected_virt" in
+        openvz|lxc) warn "Virtualization type '$detected_virt' may not run Docker/Wings correctly." ;;
+    esac
+fi
+
+is_public_ipv4() {
+    local ip=$1
+
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+    [[ ! "$ip" =~ ^10\. ]] || return 1
+    [[ ! "$ip" =~ ^127\. ]] || return 1
+    [[ ! "$ip" =~ ^169\.254\. ]] || return 1
+    [[ ! "$ip" =~ ^192\.168\. ]] || return 1
+    [[ ! "$ip" =~ ^172\.(1[6-9]|2[0-9]|3[01])\. ]] || return 1
+    [[ ! "$ip" =~ ^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\. ]] || return 1
+    [[ ! "$ip" =~ ^0\. ]] || return 1
+
+    return 0
+}
+
+detect_local_ipv4() {
+    local candidate=''
+
+    if command -v ip >/dev/null 2>&1; then
+        candidate=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}' || true)
+
+        if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+
+    if command -v hostname >/dev/null 2>&1; then
+        candidate=$(hostname -I 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^([0-9]{1,3}\.){3}[0-9]{1,3}$/) { print $i; exit }}' || true)
+
+        if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+detect_public_ipv4() {
+    local local_ip='' candidate='' url
+
+    local_ip=$(detect_local_ipv4 || true)
+
+    if [[ -n "$local_ip" ]] && is_public_ipv4 "$local_ip"; then
+        printf '%s\n' "$local_ip"
+        return 0
+    fi
+
+    if command -v curl >/dev/null 2>&1; then
+        for url in https://api.ipify.org https://icanhazip.com; do
+            if command -v timeout >/dev/null 2>&1; then
+                candidate=$(timeout 6 curl -4 -fsS --connect-timeout 2 --max-time 4 "$url" 2>/dev/null | tr -d '[:space:]' || true)
+            else
+                candidate=$(curl -4 -fsS --connect-timeout 2 --max-time 4 "$url" 2>/dev/null | tr -d '[:space:]' || true)
+            fi
+
+            if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    fi
+
+    if [[ -n "$local_ip" ]]; then
+        printf '%s\n' "$local_ip"
+        return 0
+    fi
+
+    return 1
+}
+
+if [[ -z "$NODE_FQDN" || ( -z "$ALLOCATION_IP" && "$SKIP_ALLOCATIONS" -eq 0 ) ]]; then
+    log 'Detecting this server public IPv4 address...'
+    DETECTED_IP=$(detect_public_ipv4 || true)
+fi
+
+if [[ -z "$NODE_FQDN" ]]; then
+    if [[ -z "$DETECTED_IP" ]]; then
+        die "Could not detect this server's public IPv4 address. Pass --fqdn node.example.com or --fqdn <server-ip>."
+    fi
+
+    NODE_FQDN=$DETECTED_IP
+fi
+
+NODE_FQDN=${NODE_FQDN,,}
+NODE_FQDN=${NODE_FQDN#http://}
+NODE_FQDN=${NODE_FQDN#https://}
+NODE_FQDN=${NODE_FQDN%/}
+
+is_ip_or_localhost=0
+if [[ "$NODE_FQDN" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$NODE_FQDN" == 'localhost' ]]; then
+    is_ip_or_localhost=1
+fi
+
+if [[ "$is_ip_or_localhost" -eq 0 && ( ${#NODE_FQDN} -gt 253 || ! "$NODE_FQDN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ || "$NODE_FQDN" == *..* || "$NODE_FQDN" == *.-* || "$NODE_FQDN" == *-.* ) ]]; then
+    die "Invalid node FQDN '$NODE_FQDN'. Use a hostname such as node.example.com or an IPv4 address."
+fi
+
+if [[ "$is_ip_or_localhost" -eq 1 ]]; then
+    case "$NODE_FQDN" in
+        0.*|10.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*|192.168.*|100.6[4-9].*|100.[7-9][0-9].*|100.1[0-1][0-9].*|100.12[0-7].*)
+            if [[ "$NODE_FQDN" != '127.0.0.1' && "$NODE_FQDN" != 'localhost' ]]; then
+                warn "Node FQDN '$NODE_FQDN' is a private IP address; browsers and the Panel may not reach Wings at this address."
+            fi
+            ;;
+    esac
+fi
+
+if [[ -z "$NODE_SCHEME" ]]; then
+    if [[ "$SKIP_SSL" -eq 1 ]]; then
+        NODE_SCHEME='http'
+    elif [[ "$FORCE_SSL" -eq 1 ]]; then
+        NODE_SCHEME='https'
+    elif [[ "$is_ip_or_localhost" -eq 1 ]]; then
+        NODE_SCHEME='http'
+    else
+        NODE_SCHEME='https'
+    fi
+fi
+
+case "$NODE_SCHEME" in
+    http|https)
+        ;;
+    *)
+        die "Invalid --scheme '$NODE_SCHEME'. Use http or https."
+        ;;
+esac
+
+if [[ "$NODE_SCHEME" == 'https' && "$is_ip_or_localhost" -eq 1 ]]; then
+    die "HTTPS for Wings requires a domain name, not '$NODE_FQDN'. Pass --fqdn node.example.com (with DNS pointed here), or use --skip-ssl for HTTP."
+fi
+
+if [[ "$PANEL_SCHEME" == 'https' && "$NODE_SCHEME" != 'https' ]]; then
+    warn "The Panel uses HTTPS but this node will use HTTP ($NODE_SCHEME://$NODE_FQDN:$DAEMON_PORT). Browser server consoles will be blocked as mixed content. Use a node domain with --fqdn node.example.com for automatic HTTPS."
+fi
+
+if [[ "$NODE_SCHEME" == 'https' ]]; then
+    if [[ -z "$CERT_EMAIL" ]]; then
+        CERT_EMAIL="admin@$NODE_FQDN"
+    fi
+
+    if [[ ! "$CERT_EMAIL" =~ $email_regex ]]; then
+        die "Invalid Let's Encrypt email '$CERT_EMAIL'. Pass --email you@example.com."
+    fi
+fi
+
+if [[ -z "$NODE_NAME" ]]; then
+    NODE_NAME=$(hostname -s 2>/dev/null || hostname 2>/dev/null || true)
+    NODE_NAME=$(printf '%s' "$NODE_NAME" | sed 's/[^A-Za-z0-9._ -]/-/g' | cut -c1-100)
+    [[ -n "$NODE_NAME" ]] || NODE_NAME='node'
+fi
+
+node_name_regex='^[A-Za-z0-9_. -]{1,100}$'
+
+if [[ ! "$NODE_NAME" =~ $node_name_regex ]]; then
+    die "Invalid node --name '$NODE_NAME'. Use 1-100 letters, digits, spaces, dots, underscores, or hyphens."
+fi
+
+if [[ -z "$NODE_MEMORY" ]]; then
+    NODE_MEMORY=$(awk '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)
+    [[ "$NODE_MEMORY" =~ ^[0-9]+$ && "$NODE_MEMORY" -ge 1 ]] || NODE_MEMORY=1024
+fi
+
+if [[ -z "$NODE_DISK" ]]; then
+    NODE_DISK=$(df -Pm / 2>/dev/null | awk 'NR == 2 {printf "%d", $2}' || true)
+    [[ "$NODE_DISK" =~ ^[0-9]+$ && "$NODE_DISK" -ge 1 ]] || NODE_DISK=10240
+fi
+
+if [[ "$SKIP_ALLOCATIONS" -eq 0 && -z "$ALLOCATION_IP" ]]; then
+    if [[ -z "$DETECTED_IP" ]]; then
+        die "Could not detect this server's public IPv4 address for allocations. Pass --allocation-ip <ip> or --no-allocations."
+    fi
+
+    ALLOCATION_IP=$DETECTED_IP
+fi
+
+if [[ "$SKIP_ALLOCATIONS" -eq 0 && ! "$ALLOCATION_IP" =~ ^[A-Za-z0-9:.%/-]+$ ]]; then
+    die "Invalid --allocation-ip '$ALLOCATION_IP'."
+fi
+
+if [[ "$BEHIND_PROXY" -eq 1 && "$NODE_SCHEME" == 'https' ]]; then
+    warn "--behind-proxy is set; Wings will listen over HTTP and expects your proxy to terminate HTTPS. The Panel node configuration disables Wings SSL when behind_proxy is enabled."
+fi
+
+log "Installing a Pterodactyl Wings node for $PANEL_URL"
+log "Node name: $NODE_NAME"
+log "Node address: $NODE_SCHEME://$NODE_FQDN:$DAEMON_PORT"
+log "Memory limit: ${NODE_MEMORY} MB, disk limit: ${NODE_DISK} MB"
+log "Location: ${NODE_LOCATION_ID:-auto (first existing or create '$LOCATION_SHORT')}"
+log "Allocations: $([[ "$SKIP_ALLOCATIONS" -eq 1 ]] && printf 'disabled' || printf '%s @ %s' "$ALLOCATION_PORTS" "$ALLOCATION_IP")"
+
+TMP_DIR=$(mktemp -d -t pterodactyl-node-install.XXXXXXXX) || die "Could not create a temporary directory."
+
+export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+export APT_LISTCHANGES_FRONTEND=none
+
+log 'Installing system prerequisites...'
+apt-get update -y
+apt-get -y \
+    -o Dpkg::Options::='--force-confdef' \
+    -o Dpkg::Options::='--force-confold' \
+    install ca-certificates curl tar jq gnupg2 lsb-release certbot openssl
+
+log 'Installing Docker...'
+
+if ! command -v docker >/dev/null 2>&1; then
+    if curl -fsSL --retry 3 --connect-timeout 15 https://get.docker.com -o "$TMP_DIR/get-docker.sh" \
+        && CHANNEL=stable sh "$TMP_DIR/get-docker.sh"; then
+        :
+    else
+        warn 'Docker install script failed; falling back to the distribution docker.io package.'
+        apt-get update -y
+        apt-get -y install docker.io
+    fi
+fi
+
+systemctl enable --now docker.service >/dev/null
+docker info >/dev/null 2>&1 || die "Docker did not start correctly. Check: systemctl status docker"
+
+log 'Installing Wings...'
+install -d -m 0755 /etc/pterodactyl
+
+WINGS_URL="https://github.com/pterodactyl/wings/releases/latest/download/wings_linux_${WINGS_ARCH}"
+curl -fsSL --retry 3 --connect-timeout 15 -o "$TMP_DIR/wings" "$WINGS_URL" || die "Could not download Wings from $WINGS_URL"
+install -m 0755 "$TMP_DIR/wings" /usr/local/bin/wings
+rm -f "$TMP_DIR/wings"
+/usr/local/bin/wings version >/dev/null 2>&1 || die "The downloaded Wings binary could not be executed."
+
+ufw_is_active() {
+    command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi '^Status: active'
+}
+
+if [[ "$NODE_SCHEME" == 'https' ]]; then
+    log "Requesting a Let's Encrypt certificate for $NODE_FQDN..."
+    if ufw_is_active; then
+        ufw allow 80/tcp >/dev/null || true
+    fi
+
+    certbot certonly --standalone --non-interactive --agree-tos --no-eff-email \
+        --email "$CERT_EMAIL" --cert-name "$NODE_FQDN" --domains "$NODE_FQDN" \
+        || die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN. Make sure its DNS A/AAAA record points to this server and port 80 is reachable, then rerun (or use --skip-ssl for HTTP)."
+
+    [[ -f "/etc/letsencrypt/live/$NODE_FQDN/fullchain.pem" && -f "/etc/letsencrypt/live/$NODE_FQDN/privkey.pem" ]] \
+        || die "Certbot finished, but the certificate files for $NODE_FQDN were not found under /etc/letsencrypt/live/$NODE_FQDN."
+fi
+
+API_RESPONSE_FILE="$TMP_DIR/api-response.json"
+API_STATUS=''
+API_BODY=''
+
+api_call() {
+    local method=$1 path=$2 body=${3:-}
+    local -a curl_args=(
+        -sS
+        -X "$method"
+        -o "$API_RESPONSE_FILE"
+        -w '%{http_code}'
+        -H "Authorization: Bearer $API_KEY"
+        -H "Accept: application/vnd.pterodactyl.v1+json"
+        -H "Content-Type: application/json"
+        --connect-timeout 10
+        --max-time 60
+    )
+
+    : > "$API_RESPONSE_FILE"
+
+    if [[ -n "$body" ]]; then
+        curl_args+=(-d "$body")
+    fi
+
+    API_STATUS=$(curl "${curl_args[@]}" "${PANEL_URL}${path}" 2>/dev/null || true)
+    API_BODY=$(cat "$API_RESPONSE_FILE" 2>/dev/null || true)
+
+    if [[ -z "$API_STATUS" || "$API_STATUS" == '000' ]]; then
+        die "Could not reach the Panel API at $PANEL_URL. Check --panel-url and network connectivity."
+    fi
+}
+
+api_error_detail() {
+    if [[ -n "$API_BODY" ]]; then
+        jq -r 'if (.errors? | type) == "array" and (.errors | length) > 0 then (.errors[0].detail // .errors[0].code // (.errors[0] | tostring)) elif (.message? | type) == "string" then .message else tostring end' <<< "$API_BODY" 2>/dev/null || true
+    fi
+}
+
+api_fail() {
+    local message=$1 detail
+    detail=$(api_error_detail || true)
+    die "$message (HTTP ${API_STATUS:-unknown})${detail:+: $detail}"
+}
+
+log 'Checking the Panel API key and connection...'
+api_call GET '/api/application/nodes?per_page=1'
+
+if [[ "$API_STATUS" == '401' || "$API_STATUS" == '403' ]]; then
+    api_fail 'The Panel rejected the API key. Use the node deploy key printed by the Panel installer or an Application API key with nodes, allocations, and locations read/write permissions'
+fi
+
+if [[ "$API_STATUS" != '200' ]]; then
+    api_fail 'Could not list Panel nodes with this API key'
+fi
+
+LOCATION_ID=''
+
+if [[ -n "$NODE_LOCATION_ID" ]]; then
+    api_call GET "/api/application/locations/$NODE_LOCATION_ID"
+
+    if [[ "$API_STATUS" != '200' ]]; then
+        api_fail "Location $NODE_LOCATION_ID is not accessible or does not exist"
+    fi
+
+    LOCATION_ID=$NODE_LOCATION_ID
+else
+    api_call GET '/api/application/locations?per_page=100'
+
+    if [[ "$API_STATUS" == '200' ]]; then
+        LOCATION_ID=$(jq -r '.data[0].attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
+    fi
+
+    if [[ -z "$LOCATION_ID" ]]; then
+        log "No location found; creating location '$LOCATION_SHORT'..."
+        location_body=$(jq -n --arg short "$LOCATION_SHORT" --arg long "$LOCATION_LONG" '{short: $short, long: $long}')
+        api_call POST '/api/application/locations' "$location_body"
+
+        if [[ "$API_STATUS" != '201' && "$API_STATUS" != '200' ]]; then
+            api_fail 'Could not create a location in the Panel'
+        fi
+
+        LOCATION_ID=$(jq -r '.attributes.id // .data.attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
+        [[ -n "$LOCATION_ID" ]] || die "The location was created in the Panel, but no location ID was returned."
+    fi
+
+    log "Using location ID: $LOCATION_ID"
+fi
+
+NODE_ID=''
+
+if [[ -n "$NODE_ID_OVERRIDE" ]]; then
+    NODE_ID=$NODE_ID_OVERRIDE
+    log "Using existing Panel node ID: $NODE_ID"
+
+    api_call GET "/api/application/nodes/$NODE_ID"
+    if [[ "$API_STATUS" != '200' ]]; then
+        api_fail "Node $NODE_ID is not accessible or does not exist"
+    fi
+else
+    log "Creating node '$NODE_NAME' in the Panel..."
+    node_body=$(jq -n \
+        --arg name "$NODE_NAME" \
+        --arg description "$NODE_DESCRIPTION" \
+        --arg fqdn "$NODE_FQDN" \
+        --arg scheme "$NODE_SCHEME" \
+        --arg daemon_base "$DAEMON_BASE" \
+        --argjson location_id "$LOCATION_ID" \
+        --argjson memory "$NODE_MEMORY" \
+        --argjson memory_overallocate "$MEMORY_OVERALLOCATE" \
+        --argjson disk "$NODE_DISK" \
+        --argjson disk_overallocate "$DISK_OVERALLOCATE" \
+        --argjson upload_size "$UPLOAD_SIZE" \
+        --argjson daemon_listen "$DAEMON_PORT" \
+        --argjson daemon_sftp "$SFTP_PORT" \
+        --argjson behind_proxy "$BEHIND_PROXY" \
+        '{
+            name: $name,
+            description: $description,
+            location_id: $location_id,
+            fqdn: $fqdn,
+            scheme: $scheme,
+            public: true,
+            behind_proxy: ($behind_proxy == 1),
+            maintenance_mode: false,
+            memory: $memory,
+            memory_overallocate: $memory_overallocate,
+            disk: $disk,
+            disk_overallocate: $disk_overallocate,
+            upload_size: $upload_size,
+            daemon_listen: $daemon_listen,
+            daemon_sftp: $daemon_sftp,
+            daemon_base: $daemon_base
+        }')
+
+    api_call POST '/api/application/nodes' "$node_body"
+
+    if [[ "$API_STATUS" != '201' && "$API_STATUS" != '200' ]]; then
+        api_fail 'Could not create the node in the Panel'
+    fi
+
+    NODE_ID=$(jq -r '.attributes.id // .data.attributes.id // empty' <<< "$API_BODY" 2>/dev/null || true)
+    [[ -n "$NODE_ID" ]] || die "The node was created in the Panel, but no node ID was returned."
+    log "Created Panel node ID: $NODE_ID"
+fi
+
+if [[ "$SKIP_ALLOCATIONS" -eq 0 ]]; then
+    log "Creating allocations on node $NODE_ID..."
+    ports_json=$(printf '%s\n' "${PORT_ITEMS[@]}" | jq -R . | jq -s .)
+    allocation_body=$(jq -n \
+        --arg ip "$ALLOCATION_IP" \
+        --arg alias "$ALLOCATION_ALIAS" \
+        --argjson ports "$ports_json" \
+        'if $alias == "" then {ip: $ip, ports: $ports} else {ip: $ip, ports: $ports, alias: $alias} end')
+
+    api_call POST "/api/application/nodes/$NODE_ID/allocations" "$allocation_body"
+
+    if [[ "$API_STATUS" != '204' && "$API_STATUS" != '200' && "$API_STATUS" != '201' ]]; then
+        api_fail "Node $NODE_ID was created, but allocations could not be added. Finish the setup with: rerun this command adding --node-id $NODE_ID"
+    fi
+fi
+
+log 'Writing the Wings configuration from the Panel...'
+cd /etc/pterodactyl
+/usr/local/bin/wings configure \
+    --panel-url "$PANEL_URL" \
+    --token "$API_KEY" \
+    --node "$NODE_ID" \
+    --override
+
+[[ -s /etc/pterodactyl/config.yml ]] || die "Wings did not create /etc/pterodactyl/config.yml."
+
+log 'Creating and starting the Wings service...'
+cat > /etc/systemd/system/wings.service <<'UNIT'
+[Unit]
+Description=Pterodactyl Wings Daemon
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+User=root
+WorkingDirectory=/etc/pterodactyl
+LimitNOFILE=4096
+PIDFile=/var/run/wings/daemon.pid
+ExecStart=/usr/local/bin/wings
+Restart=on-failure
+StartLimitInterval=180
+StartLimitBurst=30
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+chmod 644 /etc/systemd/system/wings.service
+
+install -d -m 0755 /var/run/wings
+
+systemctl daemon-reload
+systemctl enable --now docker.service >/dev/null
+systemctl enable wings.service >/dev/null
+systemctl restart wings.service
+sleep 3
+
+for _ in $(seq 1 20); do
+    if systemctl is-active --quiet wings.service; then
+        break
+    fi
+
+    if systemctl is-failed --quiet wings.service; then
+        break
+    fi
+
+    sleep 1
+done
+
+if ! systemctl is-active --quiet wings.service; then
+    systemctl status wings.service --no-pager || true
+    journalctl -u wings.service -n 50 --no-pager || true
+    die "Wings failed to start. Review the logs above, fix the issue, then run: systemctl restart wings. If the node was created, rerun with --node-id $NODE_ID if needed."
+fi
+
+if ufw_is_active; then
+    log 'Opening required ports in UFW...'
+    ufw allow "${DAEMON_PORT}/tcp" >/dev/null || true
+    ufw allow "${SFTP_PORT}/tcp" >/dev/null || true
+
+    if [[ "$SKIP_ALLOCATIONS" -eq 0 ]]; then
+        for port_item in "${PORT_ITEMS[@]}"; do
+            if [[ "$port_item" == *-* ]]; then
+                port_start=${port_item%-*}
+                port_end=${port_item#*-}
+                ufw allow "${port_start}:${port_end}/tcp" >/dev/null || true
+                ufw allow "${port_start}:${port_end}/udp" >/dev/null || true
+            else
+                ufw allow "${port_item}/tcp" >/dev/null || true
+                ufw allow "${port_item}/udp" >/dev/null || true
+            fi
+        done
+    fi
+fi
+
+cat <<EOF
+
+========================================================================
+ Pterodactyl Wings node installation is complete
+========================================================================
+ Panel URL:             $PANEL_URL
+ Node ID:               $NODE_ID
+ Node name:             $NODE_NAME
+ Node address:          $NODE_SCHEME://$NODE_FQDN:$DAEMON_PORT
+ Location ID:           $LOCATION_ID
+ Memory limit:          $NODE_MEMORY MB
+ Disk limit:            $NODE_DISK MB
+ Daemon port:           $DAEMON_PORT
+ SFTP port:             $SFTP_PORT
+ Allocations:           $([[ "$SKIP_ALLOCATIONS" -eq 1 ]] && printf 'disabled' || printf '%s @ %s' "$ALLOCATION_PORTS" "$ALLOCATION_IP")
+ Wings service:         wings.service (active)
+ Wings config:          /etc/pterodactyl/config.yml
+========================================================================
+
+If your provider has an external firewall/security group, allow inbound TCP ports
+$DAEMON_PORT (Wings), $SFTP_PORT (SFTP)$([[ "$SKIP_ALLOCATIONS" -eq 0 ]] && printf ' and %s (game servers)' "$ALLOCATION_PORTS") plus UDP game-server ports.
+EOF
+
+exit 0

@@ -17,7 +17,7 @@ This single command:
 1. Fetches `install.sh` from the repository’s `main` branch.
 2. Downloads `pterodactyl-installer-ubuntu.sh` and its `.sha256` file from the latest installer release.
 3. Verifies the download before running it.
-4. Runs the installer, which automatically detects the server’s public IPv4 address (HTTP), installs and configures all requirements and the customized Panel, and prompts in the terminal for the root administrator email and password.
+4. Runs the installer, which automatically detects the server’s public IPv4 address as the default Panel URL (HTTP), prompts in the terminal for an optional custom Panel domain/URL (press Enter to keep the default), installs and configures all requirements and the customized Panel, prompts for the root administrator email and password, creates a default location and node deployment API key, and prints a ready-to-run one-command installer for new node VPS servers.
 
 The one-liner requires the repository and installer release to be publicly accessible. If you rename the repository, update the raw URL and the `PANEL_REPO` default in `install.sh` (or set `PTERODACTYL_PANEL_REPO`), or simply download the release asset manually as described below.
 
@@ -47,7 +47,17 @@ Use your server's IP address in place of `203.0.113.10`. `--panel-url http://...
 
 ## Custom panel URL and automatic certificate
 
-Use `--panel-url` for the URL you want to open, for example `https://panel.example.com` or `http://panel.example.com`. A hostname with `https://` and no `--skip-ssl` automatically requests a Let's Encrypt certificate for that exact hostname and redirects HTTP to HTTPS. You can also pass a bare hostname with `--domain panel.example.com`; both forms are accepted.
+With no flags, the installer shows a **Panel domain or URL** prompt after printing the detected public IPv4 default, for example:
+
+```text
+Panel domain or URL [http://203.0.113.10] (or type panel.example.com / https://cloud.example.com):
+```
+
+- Press **Enter** to keep the detected public IPv4 default (HTTP).
+- Enter a bare hostname such as `panel.example.com` or `cloud.example.com` to use it with automatic Let's Encrypt HTTPS.
+- Enter `http://panel.example.com` or `https://panel.example.com` to choose the scheme explicitly.
+
+You can still skip the prompt entirely with `--panel-url` (or `--domain` for a bare hostname):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
@@ -57,7 +67,7 @@ Set the DNS A/AAAA record for the hostname to this server before running the com
 
 ## Administrator email and password (terminal prompt)
 
-If you omit `--admin-email` or `--admin-password`, the installer asks for them on your terminal before the installation starts. This works with the zero-argument GitHub one-liner: the prompts read from the controlling terminal, not from the piped script. No other questions are asked — the rest of the setup runs automatically.
+If you omit `--admin-email` or `--admin-password`, the installer asks for them on your terminal before the installation starts. This works with the zero-argument GitHub one-liner: the prompts read from the controlling terminal, not from the piped script. The only earlier question is the optional custom Panel domain/URL prompt (and it is skipped when `--panel-url` or `--domain` is supplied) — the rest of the setup runs automatically.
 
 - **Administrator email `[default]`** — type the email address you want for the root administrator and press Enter. For an auto-detected IP there is no default, so a valid email address is required. When `--email` was supplied, or with a hostname domain, press Enter to accept the shown default (`--email`, or `admin@<domain>`).
 - **Administrator password** — type a password of at least 8 characters twice, pressing Enter after each prompt (input is hidden), or press Enter on the blank prompt to auto-generate a strong password. Nothing is echoed to the screen while you type the password.
@@ -85,7 +95,7 @@ To view the underlying installer options:
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --help
 ```
 
-At the end, the installer prints the complete details: Panel URL and HTTPS status, certificate email, administrator email/username/password, database host/name/user/password, Redis address, install directory, PHP version, queue worker, scheduler, and the credentials file path. The same credentials are saved to `/root/pterodactyl-install-credentials.txt` with mode `600`.
+At the end, the installer prints the complete details: Panel URL and HTTPS status, certificate email, administrator email/username/password, database host/name/user/password, Redis address, node deployment API key, install directory, PHP version, queue worker, scheduler, and the credentials file path. It also prints a ready-to-run one-command node installer (see [INSTALL-NODE.md](INSTALL-NODE.md)) that registers a new node in this Panel and sets up Wings on a new Ubuntu/Debian VPS. The same credentials and node deployment key are saved to `/root/pterodactyl-install-credentials.txt` with mode `600`.
 
 ## What the installer does
 
@@ -94,9 +104,10 @@ At the end, the installer prints the complete details: Panel URL and HTTPS statu
 3. Creates the Panel database and a dedicated database user with generated credentials.
 4. Copies the bundled Panel source (including `public/assets`) to `/var/www/pterodactyl`.
 5. Writes a production `.env` using MariaDB and Redis, installs PHP dependencies with Composer, generates `APP_KEY`, runs `migrate --seed --force`, and creates the first root administrator from the email and password entered at the terminal (or the supplied flags/defaults).
-6. Configures NGINX for the supplied panel URL and, for a hostname unless `--skip-ssl`/`http://` is used, requests a Let's Encrypt certificate and redirects HTTP to HTTPS.
-7. Installs `pteroq.service` for the queue worker and `/etc/cron.d/pterodactyl` for the scheduler.
-8. Writes the generated credentials to `/root/pterodactyl-install-credentials.txt` (`chmod 600`) and prints all administrator and database details once.
+6. Creates a default location and a node deployment Application API key (nodes, allocations, and locations read/write) used by the one-command node installer.
+7. Configures NGINX for the supplied panel URL and, for a hostname unless `--skip-ssl`/`http://` is used, requests a Let's Encrypt certificate and redirects HTTP to HTTPS.
+8. Installs `pteroq.service` for the queue worker and `/etc/cron.d/pterodactyl` for the scheduler.
+9. Writes the generated credentials and node deployment key to `/root/pterodactyl-install-credentials.txt` (`chmod 600`) and prints all administrator, database, and node deployment details once.
 
 The administrator password and database password are generated with OpenSSL when omitted (including when you leave the password prompt blank). The initial admin username defaults to `admin`. To choose an administrator email use the terminal prompt or `--admin-email`; it also becomes the Let's Encrypt contact when `--email` is not passed. To set the password use the terminal prompt or `--admin-password`; without either, a generated password is printed in the final summary.
 
