@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Screenshot gallery of every primary Pterodactyl panel page in the classic light theme.">
+  <title>Pterodactyl · Page gallery</title>
+  <style>
+:root {
+  color-scheme: light;
+  --bg: #edf3f4;
+  --surface: #ffffff;
+  --ink: #102a32;
+  --muted: #61777e;
+  --soft: #f4f8f9;
+  --line: #d5e0e3;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --accent-ink: #115e59;
+  --shadow: 0 1px 2px rgba(15, 42, 50, .04), 0 8px 24px rgba(15, 42, 50, .05);
+  --brand-gradient: linear-gradient(135deg, #083344 0%, #115e59 55%, #0f766e 100%);
+  font-family: ui-sans-serif, "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body.is-locked { overflow: hidden; }
+button, input { font: inherit; }
+a { color: inherit; }
+button { cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(20px, 4vw, 56px); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; font-size: 17px; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; color: #ecfeff; background: var(--brand-gradient); box-shadow: 0 4px 12px rgba(15, 118, 110, .25); }
+.brand-mark svg { width: 19px; height: 19px; }
+.top-note { color: var(--muted); font-size: 13px; }
+.top-note strong { color: var(--ink); font-weight: 600; }
+
+.hero { max-width: 1500px; margin: 0 auto; padding: clamp(42px, 6vw, 82px) clamp(20px, 4vw, 56px) 30px; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; }
+.hero-copy { max-width: 800px; }
+.eyebrow { display: block; margin: 0 0 9px; font-size: 11px; line-height: 1.4; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; }
+.hero h1 { margin: 0; font-size: clamp(38px, 5vw, 68px); line-height: .98; letter-spacing: -.05em; font-weight: 700; }
+.hero .lede { margin: 22px 0 0; max-width: 630px; color: var(--muted); font-size: 16px; line-height: 1.65; }
+.hero-stats { display: flex; gap: 28px; padding-bottom: 5px; flex-shrink: 0; }
+.stat { min-width: 68px; }
+.stat strong { display: block; font-size: 28px; letter-spacing: -.04em; line-height: 1; }
+.stat span { display: block; margin-top: 7px; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.hero-rule { max-width: 1500px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 56px); }
+.hero-rule div { height: 1px; background: var(--line); }
+
+.toolbar { position: sticky; top: 0; z-index: 20; background: rgba(237, 243, 244, .92); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(213, 224, 227, .8); }
+.toolbar-inner { max-width: 1500px; margin: 0 auto; padding: 13px clamp(20px, 4vw, 56px); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; flex: 1; }
+.filter { border: 1px solid transparent; background: transparent; color: var(--muted); padding: 8px 12px; border-radius: 999px; font-size: 13px; line-height: 1.2; transition: background .15s, color .15s, border-color .15s; white-space: nowrap; }
+.filter span { margin-left: 5px; opacity: .6; font-variant-numeric: tabular-nums; font-size: 11px; }
+.filter:hover { color: var(--ink); background: rgba(255, 255, 255, .66); }
+.filter.is-active { background: var(--ink); color: #f0fdfa; border-color: var(--ink); }
+.filter.is-active span { opacity: .7; }
+.search { position: relative; flex-shrink: 0; width: 235px; }
+.search svg { position: absolute; left: 12px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search input { width: 100%; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 0 12px 0 34px; font-size: 13px; outline: none; box-shadow: 0 1px 2px rgba(15,42,50,.03); }
+.search input::placeholder { color: #71868c; }
+.search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15, 118, 110, .13); }
+
+main { max-width: 1500px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 56px) 40px; }
+.result-line { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 25px 2px 5px; color: var(--muted); font-size: 12px; }
+#visible-count { color: var(--ink); font-weight: 600; }
+.group { padding-top: 30px; scroll-margin-top: 76px; }
+.group + .group { margin-top: 14px; border-top: 1px solid var(--line); }
+.group-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 16px; padding: 3px 2px 0; }
+.group-head .eyebrow { margin-bottom: 5px; color: var(--muted); font-size: 10px; }
+.group-head h2 { margin: 0; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.1; letter-spacing: -.035em; font-weight: 700; }
+.group-count { color: var(--muted); font-size: 12px; white-space: nowrap; padding-bottom: 3px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.card { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 15px; overflow: hidden; box-shadow: var(--shadow); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.card:hover { transform: translateY(-2px); border-color: #b9d1d6; box-shadow: 0 2px 4px rgba(15, 42, 50, .05), 0 18px 40px rgba(15, 42, 50, .09); }
+.card[hidden], .group[hidden], [hidden] { display: none !important; }
+.shot { display: block; position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #f8fbfb; border-bottom: 1px solid var(--line); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: transform .25s ease; }
+.card:hover .shot img { transform: scale(1.012); }
+.badge { position: absolute; top: 11px; right: 11px; display: inline-block; padding: 5px 8px; border-radius: 999px; background: rgba(16, 42, 50, .84); color: #f0fdfa; font-size: 10px; font-weight: 600; letter-spacing: .02em; box-shadow: 0 2px 8px rgba(15,42,50,.18); }
+.shot-cta { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -40%); opacity: 0; padding: 9px 14px; border-radius: 999px; background: var(--ink); color: #f0fdfa; font-size: 12px; font-weight: 600; box-shadow: 0 6px 18px rgba(15,42,50,.25); transition: opacity .16s ease, transform .16s ease; pointer-events: none; white-space: nowrap; }
+.card:hover .shot-cta, .shot:focus-visible .shot-cta { opacity: 1; transform: translate(-50%, -50%); }
+.shot:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.card-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; min-height: 53px; }
+.card-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.number { flex-shrink: 0; color: #93a8ad; font-size: 10px; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.card h3 { margin: 0; font-size: 13px; line-height: 1.25; letter-spacing: -.01em; font-weight: 600; overflow-wrap: anywhere; }
+.png-link { flex-shrink: 0; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .05em; text-decoration: none; text-transform: uppercase; padding: 5px 0 5px 8px; }
+.png-link:hover { color: var(--accent-ink); }
+.empty { margin: 42px 0; padding: 44px 20px; border: 1px dashed #b9cbd0; border-radius: 16px; background: rgba(255,255,255,.45); text-align: center; color: var(--muted); }
+.empty strong { display: block; margin-bottom: 6px; color: var(--ink); font-size: 17px; }
+
+.footer { max-width: 1500px; margin: 0 auto; padding: 8px clamp(20px, 4vw, 56px) 50px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.footer p { max-width: 800px; margin: 0; }
+.footer strong { color: var(--ink); font-weight: 600; }
+
+.lightbox { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 22px; }
+.lightbox-backdrop { position: absolute; inset: 0; background: rgba(6, 20, 27, .82); backdrop-filter: blur(8px); }
+.lightbox-panel { position: relative; display: flex; flex-direction: column; gap: 13px; width: min(1440px, 96vw); max-height: 96vh; margin: 0; padding: 14px 16px 16px; border: 1px solid rgba(255,255,255,.14); border-radius: 18px; background: #10252e; color: #effafa; box-shadow: 0 36px 90px rgba(0,0,0,.45); }
+.lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 1px 2px; }
+.lightbox-caption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; min-width: 0; }
+#lightbox-position { color: #9fb7bc; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#lightbox-title { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.lightbox-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+#lightbox-original { color: #a7e7df; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+#lightbox-original:hover { color: #fff; text-decoration: underline; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid rgba(255,255,255,.22); border-radius: 9px; background: rgba(255,255,255,.06); color: #ecfeff; font-size: 16px; line-height: 1; }
+.icon-button:hover { background: rgba(255,255,255,.17); }
+.icon-button:focus-visible, .lightbox-nav:focus-visible, #lightbox-original:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
+.lightbox-stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; flex: 1; border-radius: 10px; overflow: hidden; background: #0a171d; }
+#lightbox-img { display: block; max-width: 100%; max-height: calc(96vh - 110px); width: auto; height: auto; object-fit: contain; background: #f8fbfb; }
+.lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 58px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: rgba(10, 23, 29, .72); color: #f0fdfa; font-size: 32px; line-height: 1; font-weight: 300; backdrop-filter: blur(5px); }
+.lightbox-nav:hover:not(:disabled) { background: rgba(16, 44, 52, .96); }
+.lightbox-nav:disabled { opacity: .25; cursor: default; }
+.lightbox-nav.prev { left: 11px; }
+.lightbox-nav.next { right: 11px; }
+
+@media (max-width: 1120px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero { align-items: flex-start; flex-direction: column; gap: 28px; }
+  .hero-stats { padding-bottom: 0; }
+}
+@media (max-width: 700px) {
+  .topbar { padding: 13px 16px; }
+  .top-note { display: none; }
+  .hero { padding: 38px 18px 24px; }
+  .hero-rule { padding: 0 18px; }
+  .hero-stats { gap: 22px; }
+  .toolbar-inner { padding: 11px 16px; }
+  .search { width: 100%; order: 3; }
+  .filters { width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .filters::-webkit-scrollbar { display: none; }
+  main { padding: 0 16px 30px; }
+  .result-line { padding-top: 18px; }
+  .grid { grid-template-columns: 1fr; gap: 16px; }
+  .group { padding-top: 22px; }
+  .footer { padding: 0 16px 36px; }
+  .lightbox { padding: 8px; }
+  .lightbox-panel { padding: 10px 10px 11px; max-height: 98vh; width: 100%; border-radius: 13px; }
+  .lightbox-actions { gap: 8px; }
+  #lightbox-title { font-size: 14px; }
+  #lightbox-position { font-size: 9px; }
+  #lightbox-original { font-size: 10px; }
+  #lightbox-img { max-height: calc(96vh - 105px); }
+  .lightbox-nav { width: 30px; height: 46px; font-size: 24px; border-radius: 8px; }
+  .lightbox-nav.prev { left: 5px; }
+  .lightbox-nav.next { right: 5px; }
+}
+</style>
+</head>
+<body>
+<a class="sr-only" href="#screens">Skip to screenshots</a>
+<header class="topbar">
+  <a class="brand" href="#top">
+    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16.5 8 4.5 8-4.5"/></svg></span>
+    Pterodactyl
+  </a>
+  <span class="top-note"><strong>Page gallery</strong> · Classic theme · Light</span>
+</header>
+
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow">Panel walkthrough</p>
+    <h1>Every page,<br>in one place.</h1>
+    <p class="lede">A complete visual tour of the refreshed control panel — from signing in and managing a server to running the administration area. 38 full-page captures, grouped the way you use them.</p>
+  </div>
+  <div class="hero-stats" aria-label="Gallery summary">
+    <div class="stat"><strong>38</strong><span>Pages</span></div>
+    <div class="stat"><strong>4</strong><span>Sections</span></div>
+    <div class="stat"><strong>Light</strong><span>Scheme</span></div>
+  </div>
+</section>
+<div class="hero-rule"><div></div></div>
+
+<div class="toolbar">
+  <div class="toolbar-inner">
+    <nav class="filters" aria-label="Filter screens by section">
+      <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All screens <span>38</span></button>
+      <button class="filter" type="button" data-filter="Sign in &amp; recovery" aria-pressed="false">Sign in &amp; recovery <span>4</span></button>
+      <button class="filter" type="button" data-filter="Workspace" aria-pressed="false">Workspace <span>5</span></button>
+      <button class="filter" type="button" data-filter="Server tools" aria-pressed="false">Server tools <span>13</span></button>
+      <button class="filter" type="button" data-filter="Administration" aria-pressed="false">Administration <span>16</span></button>
+    </nav>
+    <label class="search">
+      <span class="sr-only">Search screenshots</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
+      <input id="search" type="search" placeholder="Find a page…" autocomplete="off">
+    </label>
+  </div>
+</div>
+
+<main id="screens">
+  <div class="result-line"><span id="visible-count" role="status" aria-live="polite">38 of 38 screens</span><span>1440 px wide · full-page captures</span></div>
+  <section class="group" data-group-section="Sign in &amp; recovery">
+  <div class="group-head">
+    <div><span class="eyebrow">01 / Section</span><h2>Sign in &amp; recovery</h2></div>
+    <span class="group-count">4 screens</span>
+  </div>
+  <div class="grid">
+<article class="card" data-shot data-slug="login" data-label="sign in" data-group="Sign in &amp; recovery">
+  <a class="shot" href="screenshots/login.png" aria-label="Open screenshot: Sign in">
+    <img src="screenshots/login.png" alt="Sign in page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">01</span><h3>Sign in</h3></div>
+    <a class="png-link" href="screenshots/login.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="checkpoint" data-label="two-step verification" data-group="Sign in &amp; recovery">
+  <a class="shot" href="screenshots/checkpoint.png" aria-label="Open screenshot: Two-step verification">
+    <img src="screenshots/checkpoint.png" alt="Two-step verification page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">02</span><h3>Two-step verification</h3></div>
+    <a class="png-link" href="screenshots/checkpoint.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="forgot-password" data-label="forgot password" data-group="Sign in &amp; recovery">
+  <a class="shot" href="screenshots/forgot-password.png" aria-label="Open screenshot: Forgot password">
+    <img src="screenshots/forgot-password.png" alt="Forgot password page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">03</span><h3>Forgot password</h3></div>
+    <a class="png-link" href="screenshots/forgot-password.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="reset-password" data-label="reset password" data-group="Sign in &amp; recovery">
+  <a class="shot" href="screenshots/reset-password.png" aria-label="Open screenshot: Reset password">
+    <img src="screenshots/reset-password.png" alt="Reset password page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">04</span><h3>Reset password</h3></div>
+    <a class="png-link" href="screenshots/reset-password.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+  </div>
+</section>
+<section class="group" data-group-section="Workspace">
+  <div class="group-head">
+    <div><span class="eyebrow">02 / Section</span><h2>Workspace</h2></div>
+    <span class="group-count">5 screens</span>
+  </div>
+  <div class="grid">
+<article class="card" data-shot data-slug="dashboard" data-label="dashboard" data-group="Workspace">
+  <a class="shot" href="screenshots/dashboard.png" aria-label="Open screenshot: Dashboard">
+    <img src="screenshots/dashboard.png" alt="Dashboard page screenshot" loading="lazy" width="1440" height="1199">
+    <span class="badge">Full page · 1199px tall</span>
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">05</span><h3>Dashboard</h3></div>
+    <a class="png-link" href="screenshots/dashboard.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="account-overview" data-label="account overview" data-group="Workspace">
+  <a class="shot" href="screenshots/account-overview.png" aria-label="Open screenshot: Account overview">
+    <img src="screenshots/account-overview.png" alt="Account overview page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">06</span><h3>Account overview</h3></div>
+    <a class="png-link" href="screenshots/account-overview.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="account-api" data-label="api credentials" data-group="Workspace">
+  <a class="shot" href="screenshots/account-api.png" aria-label="Open screenshot: API credentials">
+    <img src="screenshots/account-api.png" alt="API credentials page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">07</span><h3>API credentials</h3></div>
+    <a class="png-link" href="screenshots/account-api.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="account-ssh" data-label="ssh keys" data-group="Workspace">
+  <a class="shot" href="screenshots/account-ssh.png" aria-label="Open screenshot: SSH keys">
+    <img src="screenshots/account-ssh.png" alt="SSH keys page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">08</span><h3>SSH keys</h3></div>
+    <a class="png-link" href="screenshots/account-ssh.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="account-activity" data-label="account activity" data-group="Workspace">
+  <a class="shot" href="screenshots/account-activity.png" aria-label="Open screenshot: Account activity">
+    <img src="screenshots/account-activity.png" alt="Account activity page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">09</span><h3>Account activity</h3></div>
+    <a class="png-link" href="screenshots/account-activity.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+  </div>
+</section>
+<section class="group" data-group-section="Server tools">
+  <div class="group-head">
+    <div><span class="eyebrow">03 / Section</span><h2>Server tools</h2></div>
+    <span class="group-count">13 screens</span>
+  </div>
+  <div class="grid">
+<article class="card" data-shot data-slug="server-console" data-label="server console" data-group="Server tools">
+  <a class="shot" href="screenshots/server-console.png" aria-label="Open screenshot: Server console">
+    <img src="screenshots/server-console.png" alt="Server console page screenshot" loading="lazy" width="1440" height="1160">
+    <span class="badge">Full page · 1160px tall</span>
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">10</span><h3>Server console</h3></div>
+    <a class="png-link" href="screenshots/server-console.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-files" data-label="file manager" data-group="Server tools">
+  <a class="shot" href="screenshots/server-files.png" aria-label="Open screenshot: File manager">
+    <img src="screenshots/server-files.png" alt="File manager page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">11</span><h3>File manager</h3></div>
+    <a class="png-link" href="screenshots/server-files.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-file-editor" data-label="file editor" data-group="Server tools">
+  <a class="shot" href="screenshots/server-file-editor.png" aria-label="Open screenshot: File editor">
+    <img src="screenshots/server-file-editor.png" alt="File editor page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">12</span><h3>File editor</h3></div>
+    <a class="png-link" href="screenshots/server-file-editor.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-databases" data-label="databases" data-group="Server tools">
+  <a class="shot" href="screenshots/server-databases.png" aria-label="Open screenshot: Databases">
+    <img src="screenshots/server-databases.png" alt="Databases page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">13</span><h3>Databases</h3></div>
+    <a class="png-link" href="screenshots/server-databases.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-network" data-label="network" data-group="Server tools">
+  <a class="shot" href="screenshots/server-network.png" aria-label="Open screenshot: Network">
+    <img src="screenshots/server-network.png" alt="Network page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">14</span><h3>Network</h3></div>
+    <a class="png-link" href="screenshots/server-network.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-startup" data-label="startup" data-group="Server tools">
+  <a class="shot" href="screenshots/server-startup.png" aria-label="Open screenshot: Startup">
+    <img src="screenshots/server-startup.png" alt="Startup page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">15</span><h3>Startup</h3></div>
+    <a class="png-link" href="screenshots/server-startup.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-activity" data-label="server activity" data-group="Server tools">
+  <a class="shot" href="screenshots/server-activity.png" aria-label="Open screenshot: Server activity">
+    <img src="screenshots/server-activity.png" alt="Server activity page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">16</span><h3>Server activity</h3></div>
+    <a class="png-link" href="screenshots/server-activity.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-schedules" data-label="schedules" data-group="Server tools">
+  <a class="shot" href="screenshots/server-schedules.png" aria-label="Open screenshot: Schedules">
+    <img src="screenshots/server-schedules.png" alt="Schedules page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">17</span><h3>Schedules</h3></div>
+    <a class="png-link" href="screenshots/server-schedules.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-schedule-detail" data-label="schedule detail" data-group="Server tools">
+  <a class="shot" href="screenshots/server-schedule-detail.png" aria-label="Open screenshot: Schedule detail">
+    <img src="screenshots/server-schedule-detail.png" alt="Schedule detail page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">18</span><h3>Schedule detail</h3></div>
+    <a class="png-link" href="screenshots/server-schedule-detail.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-users" data-label="subusers" data-group="Server tools">
+  <a class="shot" href="screenshots/server-users.png" aria-label="Open screenshot: Subusers">
+    <img src="screenshots/server-users.png" alt="Subusers page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">19</span><h3>Subusers</h3></div>
+    <a class="png-link" href="screenshots/server-users.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-users-create" data-label="create subuser" data-group="Server tools">
+  <a class="shot" href="screenshots/server-users-create.png" aria-label="Open screenshot: Create subuser">
+    <img src="screenshots/server-users-create.png" alt="Create subuser page screenshot" loading="lazy" width="1440" height="1726">
+    <span class="badge">Full page · 1726px tall</span>
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">20</span><h3>Create subuser</h3></div>
+    <a class="png-link" href="screenshots/server-users-create.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-backups" data-label="backups" data-group="Server tools">
+  <a class="shot" href="screenshots/server-backups.png" aria-label="Open screenshot: Backups">
+    <img src="screenshots/server-backups.png" alt="Backups page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">21</span><h3>Backups</h3></div>
+    <a class="png-link" href="screenshots/server-backups.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="server-settings" data-label="server settings" data-group="Server tools">
+  <a class="shot" href="screenshots/server-settings.png" aria-label="Open screenshot: Server settings">
+    <img src="screenshots/server-settings.png" alt="Server settings page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">22</span><h3>Server settings</h3></div>
+    <a class="png-link" href="screenshots/server-settings.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+  </div>
+</section>
+<section class="group" data-group-section="Administration">
+  <div class="group-head">
+    <div><span class="eyebrow">04 / Section</span><h2>Administration</h2></div>
+    <span class="group-count">16 screens</span>
+  </div>
+  <div class="grid">
+<article class="card" data-shot data-slug="admin-overview" data-label="admin overview" data-group="Administration">
+  <a class="shot" href="screenshots/admin-overview.png" aria-label="Open screenshot: Admin overview">
+    <img src="screenshots/admin-overview.png" alt="Admin overview page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">23</span><h3>Admin overview</h3></div>
+    <a class="png-link" href="screenshots/admin-overview.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-activity" data-label="admin activity" data-group="Administration">
+  <a class="shot" href="screenshots/admin-activity.png" aria-label="Open screenshot: Admin activity">
+    <img src="screenshots/admin-activity.png" alt="Admin activity page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">24</span><h3>Admin activity</h3></div>
+    <a class="png-link" href="screenshots/admin-activity.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-settings" data-label="settings · general" data-group="Administration">
+  <a class="shot" href="screenshots/admin-settings.png" aria-label="Open screenshot: Settings · General">
+    <img src="screenshots/admin-settings.png" alt="Settings · General page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">25</span><h3>Settings · General</h3></div>
+    <a class="png-link" href="screenshots/admin-settings.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-settings-mail" data-label="settings · mail" data-group="Administration">
+  <a class="shot" href="screenshots/admin-settings-mail.png" aria-label="Open screenshot: Settings · Mail">
+    <img src="screenshots/admin-settings-mail.png" alt="Settings · Mail page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">26</span><h3>Settings · Mail</h3></div>
+    <a class="png-link" href="screenshots/admin-settings-mail.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-settings-advanced" data-label="settings · advanced" data-group="Administration">
+  <a class="shot" href="screenshots/admin-settings-advanced.png" aria-label="Open screenshot: Settings · Advanced">
+    <img src="screenshots/admin-settings-advanced.png" alt="Settings · Advanced page screenshot" loading="lazy" width="1440" height="1072">
+    <span class="badge">Full page · 1072px tall</span>
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">27</span><h3>Settings · Advanced</h3></div>
+    <a class="png-link" href="screenshots/admin-settings-advanced.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-users" data-label="users" data-group="Administration">
+  <a class="shot" href="screenshots/admin-users.png" aria-label="Open screenshot: Users">
+    <img src="screenshots/admin-users.png" alt="Users page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">28</span><h3>Users</h3></div>
+    <a class="png-link" href="screenshots/admin-users.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-locations" data-label="locations" data-group="Administration">
+  <a class="shot" href="screenshots/admin-locations.png" aria-label="Open screenshot: Locations">
+    <img src="screenshots/admin-locations.png" alt="Locations page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">29</span><h3>Locations</h3></div>
+    <a class="png-link" href="screenshots/admin-locations.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-nodes" data-label="nodes" data-group="Administration">
+  <a class="shot" href="screenshots/admin-nodes.png" aria-label="Open screenshot: Nodes">
+    <img src="screenshots/admin-nodes.png" alt="Nodes page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">30</span><h3>Nodes</h3></div>
+    <a class="png-link" href="screenshots/admin-nodes.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-servers" data-label="servers" data-group="Administration">
+  <a class="shot" href="screenshots/admin-servers.png" aria-label="Open screenshot: Servers">
+    <img src="screenshots/admin-servers.png" alt="Servers page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">31</span><h3>Servers</h3></div>
+    <a class="png-link" href="screenshots/admin-servers.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-databases" data-label="database hosts" data-group="Administration">
+  <a class="shot" href="screenshots/admin-databases.png" aria-label="Open screenshot: Database hosts">
+    <img src="screenshots/admin-databases.png" alt="Database hosts page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">32</span><h3>Database hosts</h3></div>
+    <a class="png-link" href="screenshots/admin-databases.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-mounts" data-label="mounts" data-group="Administration">
+  <a class="shot" href="screenshots/admin-mounts.png" aria-label="Open screenshot: Mounts">
+    <img src="screenshots/admin-mounts.png" alt="Mounts page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">33</span><h3>Mounts</h3></div>
+    <a class="png-link" href="screenshots/admin-mounts.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-eggs" data-label="eggs" data-group="Administration">
+  <a class="shot" href="screenshots/admin-eggs.png" aria-label="Open screenshot: Eggs">
+    <img src="screenshots/admin-eggs.png" alt="Eggs page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">34</span><h3>Eggs</h3></div>
+    <a class="png-link" href="screenshots/admin-eggs.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-tags" data-label="tags" data-group="Administration">
+  <a class="shot" href="screenshots/admin-tags.png" aria-label="Open screenshot: Tags">
+    <img src="screenshots/admin-tags.png" alt="Tags page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">35</span><h3>Tags</h3></div>
+    <a class="png-link" href="screenshots/admin-tags.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-extensions" data-label="extensions" data-group="Administration">
+  <a class="shot" href="screenshots/admin-extensions.png" aria-label="Open screenshot: Extensions">
+    <img src="screenshots/admin-extensions.png" alt="Extensions page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">36</span><h3>Extensions</h3></div>
+    <a class="png-link" href="screenshots/admin-extensions.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-themes" data-label="themes" data-group="Administration">
+  <a class="shot" href="screenshots/admin-themes.png" aria-label="Open screenshot: Themes">
+    <img src="screenshots/admin-themes.png" alt="Themes page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">37</span><h3>Themes</h3></div>
+    <a class="png-link" href="screenshots/admin-themes.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="card" data-shot data-slug="admin-api" data-label="application api" data-group="Administration">
+  <a class="shot" href="screenshots/admin-api.png" aria-label="Open screenshot: Application API">
+    <img src="screenshots/admin-api.png" alt="Application API page screenshot" loading="lazy" width="1440" height="1000">
+    <span class="shot-cta">View screenshot</span>
+  </a>
+  <div class="card-meta">
+    <div class="card-title"><span class="number">38</span><h3>Application API</h3></div>
+    <a class="png-link" href="screenshots/admin-api.png" target="_blank" rel="noreferrer">PNG <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+  </div>
+</section>
+  <div class="empty" id="empty-state" hidden><strong>No screens match.</strong>Try a different search or clear the filter.</div>
+</main>
+
+<footer class="footer">
+  <p><strong>About this gallery.</strong> All screens are from the local Panel preview using the Classic theme in its light scheme and representative sample data. No production servers, accounts or customer data are shown. Open any screenshot to view it full size; use the arrow keys to move through the current results.</p>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+  <figure class="lightbox-panel" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="lightbox-bar">
+      <div class="lightbox-caption">
+        <span id="lightbox-position"></span>
+        <h2 id="lightbox-title"></h2>
+      </div>
+      <div class="lightbox-actions">
+        <a id="lightbox-original" href="#" target="_blank" rel="noreferrer">Open original ↗</a>
+        <button class="icon-button" id="lightbox-close" type="button" aria-label="Close screenshot">✕</button>
+      </div>
+    </div>
+    <div class="lightbox-stage">
+      <button class="lightbox-nav prev" id="lightbox-prev" type="button" aria-label="Previous screenshot">‹</button>
+      <img id="lightbox-img" src="" alt="">
+      <button class="lightbox-nav next" id="lightbox-next" type="button" aria-label="Next screenshot">›</button>
+    </div>
+  </figure>
+</div>
+
+<script>
+(() => {
+    const cards = [...document.querySelectorAll('[data-shot]')];
+    const sections = [...document.querySelectorAll('[data-group-section]')];
+    const filterButtons = [...document.querySelectorAll('.filter')];
+    const search = document.getElementById('search');
+    const emptyState = document.getElementById('empty-state');
+    const visibleCount = document.getElementById('visible-count');
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxTitle = document.getElementById('lightbox-title');
+    const lightboxPosition = document.getElementById('lightbox-position');
+    const lightboxOriginal = document.getElementById('lightbox-original');
+    const lightboxClose = document.getElementById('lightbox-close');
+    const lightboxBackdrop = document.getElementById('lightbox-backdrop');
+    const lightboxPrev = document.getElementById('lightbox-prev');
+    const lightboxNext = document.getElementById('lightbox-next');
+
+    let activeGroup = 'all';
+    let visibleCards = cards.slice();
+    let activeCard = null;
+    let lastFocus = null;
+
+    function applyFilters() {
+        const query = search.value.trim().toLowerCase();
+
+        for (const card of cards) {
+            const matchesGroup = activeGroup === 'all' || card.dataset.group === activeGroup;
+            const matchesQuery = !query || card.dataset.label.includes(query) || card.dataset.slug.includes(query);
+            card.hidden = !(matchesGroup && matchesQuery);
+        }
+
+        for (const section of sections) {
+            section.hidden = !section.querySelector('[data-shot]:not([hidden])');
+        }
+
+        visibleCards = cards.filter((card) => !card.hidden);
+        visibleCount.textContent = visibleCards.length + ' of ' + cards.length + ' screens';
+        emptyState.hidden = visibleCards.length !== 0;
+
+        for (const button of filterButtons) {
+            const active = button.dataset.filter === activeGroup;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', String(active));
+        }
+    }
+
+    for (const button of filterButtons) {
+        button.addEventListener('click', () => {
+            activeGroup = button.dataset.filter;
+            applyFilters();
+        });
+    }
+
+    search.addEventListener('input', applyFilters);
+
+    function showActiveCard() {
+        const index = visibleCards.indexOf(activeCard);
+        const image = 'screenshots/' + activeCard.dataset.slug + '.png';
+        lightboxImg.src = image;
+        lightboxImg.alt = activeCard.querySelector('h3').textContent + ' page screenshot';
+        lightboxTitle.textContent = activeCard.querySelector('h3').textContent;
+        lightboxPosition.textContent = 'Screen ' + String(index + 1).padStart(2, '0') + ' of ' + String(visibleCards.length).padStart(2, '0');
+        lightboxOriginal.href = image;
+        lightboxPrev.disabled = visibleCards.length < 2;
+        lightboxNext.disabled = visibleCards.length < 2;
+    }
+
+    function openLightbox(card) {
+        activeCard = card;
+        lastFocus = document.activeElement;
+        showActiveCard();
+        lightbox.hidden = false;
+        document.body.classList.add('is-locked');
+        lightboxClose.focus();
+    }
+
+    function closeLightbox() {
+        lightbox.hidden = true;
+        document.body.classList.remove('is-locked');
+        activeCard = null;
+
+        if (lastFocus && typeof lastFocus.focus === 'function') {
+            lastFocus.focus();
+        }
+    }
+
+    function step(delta) {
+        if (!activeCard || visibleCards.length < 2) {
+            return;
+        }
+
+        const index = visibleCards.indexOf(activeCard);
+        activeCard = visibleCards[(index + delta + visibleCards.length) % visibleCards.length];
+        showActiveCard();
+    }
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a.shot');
+        if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+            return;
+        }
+
+        const card = link.closest('[data-shot]');
+        if (card) {
+            event.preventDefault();
+            openLightbox(card);
+        }
+    });
+
+    lightboxClose.addEventListener('click', closeLightbox);
+    lightboxBackdrop.addEventListener('click', closeLightbox);
+    lightboxPrev.addEventListener('click', () => step(-1));
+    lightboxNext.addEventListener('click', () => step(1));
+
+    document.addEventListener('keydown', (event) => {
+        if (lightbox.hidden) {
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            closeLightbox();
+        } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            step(-1);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            step(1);
+        }
+    });
+})();
+</script>
+</body>
+</html>

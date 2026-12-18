@@ -1,0 +1,1 @@
+async function e(e){try{return await e(),!0}catch{return!1}}export{e as t};

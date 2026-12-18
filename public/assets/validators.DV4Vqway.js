@@ -1,0 +1,1 @@
+var e=(e,t,n)=>({value:r})=>{if(r.length<1)return t;if(r.length>e)return n};export{e as t};

@@ -1,0 +1,1 @@
+import{r as e}from"./chunk.QTnfLwEv.js";import{t}from"./react.DdMT624J.js";var n=e(t());function r(){let[e,t]=(0,n.useState)(0),r=(0,n.useCallback)(e=>{t(e=>e+1),e.catch(()=>{}).finally(()=>t(e=>e-1))},[]);return[e>0,r]}export{r as t};

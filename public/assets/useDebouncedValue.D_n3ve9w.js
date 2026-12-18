@@ -1,0 +1,1 @@
+import{r as e}from"./chunk.QTnfLwEv.js";import{t}from"./react.DdMT624J.js";var n=e(t()),r=(e,t)=>{let[r,i]=(0,n.useState)(e);return(0,n.useEffect)(()=>{let n=setTimeout(()=>{i(e)},t);return()=>clearTimeout(n)},[t,e]),r};export{r as t};

@@ -1,0 +1,1 @@
+function e(e){return e&&`data`in e?e.data:[]}function t(e){return e?.attributes??void 0}export{e as n,t};

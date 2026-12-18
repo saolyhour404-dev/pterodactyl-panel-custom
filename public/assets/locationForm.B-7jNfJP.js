@@ -1,0 +1,1 @@
+var e=e=>{if(e.length<1)return`A short code must be provided.`;if(e.length>60)return`A short code must not exceed 60 characters.`};export{e as t};

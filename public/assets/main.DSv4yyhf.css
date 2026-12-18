@@ -1,0 +1,1 @@
+@keyframes ptero-vt-fade-in{0%{opacity:0}}@keyframes ptero-vt-fade-out{to{opacity:0}}::view-transition-old(root){animation:.15s ease-in both ptero-vt-fade-out}::view-transition-new(root){animation:.15s ease-in both ptero-vt-fade-in}@media (prefers-reduced-motion:reduce){::view-transition-old(root){animation:none}::view-transition-new(root){animation:none}}

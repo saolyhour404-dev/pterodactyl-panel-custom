@@ -1,0 +1,603 @@
+#!/usr/bin/env bash
+# One-command installer for this customized Pterodactyl Panel on a fresh Ubuntu server.
+# The release bundle contains this script followed by a compressed Panel source archive.
+set -Eeuo pipefail
+
+PAYLOAD_MARKER_REGEX='^__PANEL_SOURCE_ARCHIVE_v1__$'
+
+INSTALL_DIR='/var/www/pterodactyl'
+DOMAIN=''
+EMAIL=''
+SKIP_SSL=0
+ADMIN_EMAIL=''
+ADMIN_USERNAME='admin'
+ADMIN_PASSWORD=''
+DB_NAME='panel'
+DB_USER='pterodactyl'
+DB_PASSWORD=''
+STAGE_DIR=''
+SOURCE_DIR=''
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mWarning:\033[0m %s\n' "$*" >&2; }
+die() { trap - ERR; printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
+
+cleanup() {
+    local status=$?
+
+    if [[ -n "${STAGE_DIR:-}" && -d "$STAGE_DIR" ]]; then
+        rm -rf -- "$STAGE_DIR" || true
+    fi
+
+    return "$status"
+}
+trap cleanup EXIT
+trap 'printf "\n\033[1;31mError:\033[0m command failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+usage() {
+    cat <<'EOF'
+Usage:
+  sudo bash pterodactyl-installer-ubuntu.sh --domain panel.example.com --email you@example.com
+
+Installs this customized Pterodactyl Panel (including its compiled frontend) on a
+fresh Ubuntu server with PHP 8.3, MariaDB, Redis, NGINX, a queue worker, and the
+scheduler. The installer does not install Wings.
+
+Required:
+  --domain HOST            Public hostname for the Panel, e.g. panel.example.com.
+                           Point its DNS A/AAAA record at this server before running.
+
+Options:
+  --email EMAIL            Email for Let's Encrypt. When provided, HTTPS is requested
+                           automatically with Certbot and HTTP is redirected to HTTPS.
+  --skip-ssl               Do not request an HTTPS certificate. The Panel stays on HTTP.
+  --admin-email EMAIL      Initial root administrator email. Defaults to --email when
+                           provided, otherwise admin@<domain> for a domain name.
+  --admin-username NAME    Initial root administrator username. Default: admin.
+  --admin-password PASSWORD
+                           Initial root administrator password. A strong password is
+                           generated and saved under /root when omitted.
+  --db-name NAME           Database name. Default: panel.
+  --db-user USER           Database username. Default: pterodactyl.
+  --db-password PASSWORD   Database password. Generated when omitted. Allowed characters
+                           are letters, digits, and . _ @ % + = -.
+  --install-dir PATH       Install directory. Default: /var/www/pterodactyl.
+  -h, --help               Show this help and exit.
+
+The script is for a new installation only and exits if the install directory already
+contains files. Use a fresh server or move the previous installation aside first.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    arg=$1
+    shift
+
+    case "$arg" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --*=*)
+            opt=${arg%%=*}
+            value=${arg#*=}
+            inline=1
+            ;;
+        --*)
+            opt=$arg
+            value=''
+            inline=0
+            ;;
+        *)
+            die "Unknown argument: $arg. Run with --help for usage."
+            ;;
+    esac
+
+    case "$opt" in
+        --domain|--email|--admin-email|--admin-username|--admin-password|--db-name|--db-user|--db-password|--install-dir)
+            if [[ "$inline" -eq 0 ]]; then
+                [[ $# -gt 0 ]] || die "Option $opt requires a value."
+                value=$1
+                shift
+            fi
+
+            case "$opt" in
+                --domain) DOMAIN=$value ;;
+                --email) EMAIL=$value ;;
+                --admin-email) ADMIN_EMAIL=$value ;;
+                --admin-username) ADMIN_USERNAME=$value ;;
+                --admin-password) ADMIN_PASSWORD=$value ;;
+                --db-name) DB_NAME=$value ;;
+                --db-user) DB_USER=$value ;;
+                --db-password) DB_PASSWORD=$value ;;
+                --install-dir) INSTALL_DIR=$value ;;
+            esac
+            ;;
+        --skip-ssl|--no-ssl)
+            [[ "$inline" -eq 0 ]] || die "Option $opt does not take a value."
+            SKIP_SSL=1
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            die "Unknown option: $opt. Run with --help for usage."
+            ;;
+    esac
+done
+
+# Validate options before touching the system.
+if [[ -z "$DOMAIN" ]]; then
+    die "--domain is required. Example: --domain panel.example.com"
+fi
+
+DOMAIN=${DOMAIN,,}
+
+if [[ ${#DOMAIN} -gt 253 || ! "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ || "$DOMAIN" == *..* || "$DOMAIN" == *.-* || "$DOMAIN" == *-.* ]]; then
+    die "Invalid --domain '$DOMAIN'. Use a hostname such as panel.example.com, without http:// or a path."
+fi
+
+email_regex='^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+
+if [[ -n "$EMAIL" && ! "$EMAIL" =~ $email_regex ]]; then
+    die "Invalid --email '$EMAIL'."
+fi
+
+if [[ ! "$INSTALL_DIR" =~ ^/[A-Za-z0-9._/-]+$ || "$INSTALL_DIR" == *'/../'* || "$INSTALL_DIR" == *'/..' ]]; then
+    die "Invalid --install-dir '$INSTALL_DIR'. Use an absolute path containing letters, digits, dots, underscores, hyphens, and slashes."
+fi
+
+while [[ "$INSTALL_DIR" == */ && "$INSTALL_DIR" != '/' ]]; do
+    INSTALL_DIR=${INSTALL_DIR%/}
+done
+
+[[ "$INSTALL_DIR" != '/' && -n "$INSTALL_DIR" ]] || die "The install directory cannot be the filesystem root."
+
+if [[ ! "$DB_NAME" =~ ^[A-Za-z0-9_]{1,64}$ ]]; then
+    die "--db-name may contain only letters, digits, and underscores (maximum 64 characters)."
+fi
+
+if [[ ! "$DB_USER" =~ ^[A-Za-z0-9_]{1,32}$ ]]; then
+    die "--db-user may contain only letters, digits, and underscores (maximum 32 characters)."
+fi
+
+if [[ -n "$DB_PASSWORD" && ! "$DB_PASSWORD" =~ ^[A-Za-z0-9._@%+=-]+$ ]]; then
+    die "--db-password may contain only letters, digits, and . _ @ % + = -"
+fi
+
+if [[ -n "$ADMIN_PASSWORD" && ${#ADMIN_PASSWORD} -lt 8 ]]; then
+    die "--admin-password must be at least 8 characters."
+fi
+
+if [[ -n "$ADMIN_USERNAME" && ! "$ADMIN_USERNAME" =~ ^[A-Za-z0-9._-]{1,191}$ ]]; then
+    die "--admin-username may contain only letters, digits, dots, underscores, and hyphens."
+fi
+
+if [[ -z "$ADMIN_EMAIL" ]]; then
+    if [[ -n "$EMAIL" ]]; then
+        ADMIN_EMAIL=$EMAIL
+    elif [[ "$DOMAIN" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$DOMAIN" == 'localhost' ]]; then
+        die "--admin-email is required when --domain is an IP address or localhost and --email is not supplied."
+    else
+        ADMIN_EMAIL="admin@$DOMAIN"
+    fi
+fi
+
+if [[ ! "$ADMIN_EMAIL" =~ $email_regex ]]; then
+    die "Invalid --admin-email '$ADMIN_EMAIL'."
+fi
+
+if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+    die "Run this installer as root: sudo bash $0 --domain $DOMAIN"
+fi
+
+if [[ ! -r /etc/os-release ]]; then
+    die "Cannot read /etc/os-release. This installer targets Ubuntu 22.04, 24.04, or 26.04."
+fi
+
+# shellcheck disable=SC1091
+. /etc/os-release
+
+[[ "${ID:-}" == 'ubuntu' ]] || die "This installer only supports Ubuntu (found ${PRETTY_NAME:-unknown distribution})."
+
+case "${VERSION_ID:-}" in
+    22.04|24.04|26.04)
+        ;;
+    *)
+        die "Unsupported Ubuntu version '${VERSION_ID:-unknown}'. Supported versions: 22.04, 24.04, 26.04."
+        ;;
+esac
+
+if [[ ! -d /run/systemd/system ]] || ! command -v systemctl >/dev/null 2>&1; then
+    die "This installer expects a normal Ubuntu server with systemd running."
+fi
+
+if [[ -d "$INSTALL_DIR" ]] && [[ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ]]; then
+    die "$INSTALL_DIR already exists and is not empty. This installer only supports a fresh installation."
+elif [[ -e "$INSTALL_DIR" && ! -d "$INSTALL_DIR" ]]; then
+    die "$INSTALL_DIR exists and is not a directory."
+fi
+
+# Find the Panel source: bundled payload first, an explicit directory for development, or this checkout.
+SCRIPT_PATH=''
+SCRIPT_DIR=''
+PAYLOAD_LINE=''
+
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+    SCRIPT_PATH=$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || true)
+
+    if [[ -n "$SCRIPT_PATH" ]]; then
+        SCRIPT_DIR=$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd || true)
+        PAYLOAD_LINE=$(LC_ALL=C grep -a -n -m1 "$PAYLOAD_MARKER_REGEX" "$SCRIPT_PATH" | cut -d: -f1 || true)
+    fi
+fi
+
+if [[ -n "${PANEL_SOURCE_DIR:-}" ]]; then
+    SOURCE_DIR=$(cd -- "$PANEL_SOURCE_DIR" >/dev/null 2>&1 && pwd) || die "PANEL_SOURCE_DIR is not a readable directory."
+elif [[ -n "$PAYLOAD_LINE" && "$PAYLOAD_LINE" =~ ^[0-9]+$ ]]; then
+    STAGE_DIR=$(mktemp -d -t pterodactyl-installer.XXXXXXXX) || die "Could not create a temporary extraction directory."
+    log 'Unpacking the bundled Panel source...'
+
+    if ! tail -n +$((PAYLOAD_LINE + 1)) -- "$SCRIPT_PATH" | tar -xz -C "$STAGE_DIR"; then
+        die "The bundled Panel archive could not be extracted. Re-download the installer."
+    fi
+
+    SOURCE_DIR=$STAGE_DIR
+elif [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/../artisan" && -f "$SCRIPT_DIR/../composer.json" ]]; then
+    SOURCE_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
+else
+    die "No bundled Panel source was found. Use the self-contained pterodactyl-installer-ubuntu.sh from the dist directory."
+fi
+
+if [[ ! -f "$SOURCE_DIR/artisan" || ! -f "$SOURCE_DIR/composer.json" || ! -f "$SOURCE_DIR/composer.lock" || ! -f "$SOURCE_DIR/.env.example" || ! -f "$SOURCE_DIR/public/assets/manifest.json" ]]; then
+    die "The Panel source is incomplete. Re-download the installer or provide a complete source directory via PANEL_SOURCE_DIR."
+fi
+
+if [[ -z "$ADMIN_PASSWORD" ]]; then
+    ADMIN_PASSWORD=$(openssl rand -hex 16)
+fi
+
+if [[ -z "$DB_PASSWORD" ]]; then
+    DB_PASSWORD=$(openssl rand -hex 24)
+fi
+
+WANT_SSL=0
+if [[ "$SKIP_SSL" -eq 0 && -n "$EMAIL" ]]; then
+    if [[ "$DOMAIN" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$DOMAIN" == 'localhost' ]]; then
+        warn "Let's Encrypt needs a public hostname, so HTTPS is skipped for '$DOMAIN'. The Panel will use HTTP."
+    else
+        WANT_SSL=1
+    fi
+elif [[ "$SKIP_SSL" -eq 0 ]]; then
+    log 'No --email was supplied, so automatic HTTPS is skipped. The Panel will use HTTP.'
+fi
+
+HTTPS_LABEL='disabled (HTTP)'
+
+if [[ "$WANT_SSL" -eq 1 ]]; then
+    HTTPS_LABEL="automatic Let's Encrypt certificate"
+fi
+
+log "Installing the customized Pterodactyl Panel on Ubuntu ${VERSION_ID}."
+log "Install directory: $INSTALL_DIR"
+log "Panel domain: $DOMAIN"
+log "HTTPS: $HTTPS_LABEL"
+
+export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+export APT_LISTCHANGES_FRONTEND=none
+export COMPOSER_ALLOW_SUPERUSER=1
+
+log 'Updating the package index and configuring the PHP repository...'
+
+if [[ "$VERSION_ID" == '22.04' ]]; then
+    apt-get update -y
+    apt-get -y install software-properties-common
+    LC_ALL=C.UTF-8 add-apt-repository -y ppa:ondrej/php
+elif [[ "$VERSION_ID" == '26.04' ]]; then
+    apt-get update -y
+    apt-get -y install ca-certificates curl gnupg2 lsb-release
+    sury_codename=$(. /etc/os-release; printf '%s' "${VERSION_CODENAME:-}")
+
+    [[ -n "$sury_codename" ]] || die "Could not determine the Ubuntu codename needed for the PHP repository."
+
+    echo "deb https://packages.sury.org/php/ $sury_codename main" > /etc/apt/sources.list.d/sury-php.list
+    curl -fsSL https://packages.sury.org/php/apt.gpg | gpg --dearmor -o /etc/apt/trusted.gpg.d/sury-keyring.gpg
+fi
+
+apt-get update -y
+apt-get -y \
+    -o Dpkg::Options::='--force-confdef' \
+    -o Dpkg::Options::='--force-confold' \
+    install \
+    ca-certificates curl tar unzip gnupg2 lsb-release openssl cron nginx redis-server mariadb-server certbot python3-certbot-nginx \
+    php8.3-cli php8.3-fpm php8.3-common php8.3-gd php8.3-mysql php8.3-mbstring php8.3-bcmath php8.3-xml php8.3-curl php8.3-zip php8.3-intl
+
+PHP_BIN=$(command -v php8.3 || true)
+
+[[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || die "PHP 8.3 was not installed correctly. Check the output above for package errors."
+
+PHP_FPM_SOCKET='/run/php/php8.3-fpm.sock'
+PHP_FPM_SERVICE='php8.3-fpm.service'
+
+log 'Installing Composer...'
+curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+"$PHP_BIN" /tmp/composer-setup.php --quiet --install-dir=/usr/local/bin --filename=composer
+rm -f /tmp/composer-setup.php
+
+[[ -x /usr/local/bin/composer ]] || die "Composer could not be installed."
+
+log 'Enabling and starting MariaDB, Redis, and PHP-FPM...'
+systemctl enable --now mariadb.service redis-server.service "$PHP_FPM_SERVICE" >/dev/null
+
+for _ in $(seq 1 30); do
+    if mariadb -uroot -e 'SELECT 1' >/dev/null 2>&1; then
+        break
+    fi
+
+    sleep 1
+done
+
+mariadb -uroot -e 'SELECT 1' >/dev/null 2>&1 || die "MariaDB did not start. Check: systemctl status mariadb"
+redis-cli ping 2>/dev/null | grep -q '^PONG$' || die "Redis did not start. Check: systemctl status redis-server"
+
+log 'Creating the Panel database and database user...'
+
+mariadb -uroot <<SQL
+CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+SQL
+
+log 'Copying the customized Panel files...'
+install -d -m 0755 "$INSTALL_DIR"
+cp -a "$SOURCE_DIR"/. "$INSTALL_DIR"/
+chmod 755 "$INSTALL_DIR"
+chmod -R a+rX "$INSTALL_DIR"
+rm -f "$INSTALL_DIR"/bootstrap/cache/*.php
+
+install -d -m 0755 \
+    "$INSTALL_DIR/extensions" \
+    "$INSTALL_DIR/public/assets/extensions" \
+    "$INSTALL_DIR/storage/app/private" \
+    "$INSTALL_DIR/storage/app/public" \
+    "$INSTALL_DIR/storage/framework/cache/data" \
+    "$INSTALL_DIR/storage/framework/sessions" \
+    "$INSTALL_DIR/storage/framework/views" \
+    "$INSTALL_DIR/storage/logs"
+
+cp "$INSTALL_DIR/.env.example" "$INSTALL_DIR/.env"
+
+set_env() {
+    local key=$1 value=$2 file=$3
+
+    if grep -q "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+set_env APP_ENV production "$INSTALL_DIR/.env"
+set_env APP_DEBUG false "$INSTALL_DIR/.env"
+set_env APP_URL "http://$DOMAIN" "$INSTALL_DIR/.env"
+set_env APP_ENVIRONMENT_ONLY true "$INSTALL_DIR/.env"
+set_env DB_CONNECTION mysql "$INSTALL_DIR/.env"
+set_env DB_HOST 127.0.0.1 "$INSTALL_DIR/.env"
+set_env DB_PORT 3306 "$INSTALL_DIR/.env"
+set_env DB_DATABASE "$DB_NAME" "$INSTALL_DIR/.env"
+set_env DB_USERNAME "$DB_USER" "$INSTALL_DIR/.env"
+set_env DB_PASSWORD "$DB_PASSWORD" "$INSTALL_DIR/.env"
+set_env CACHE_STORE redis "$INSTALL_DIR/.env"
+set_env CACHE_DRIVER redis "$INSTALL_DIR/.env"
+set_env SESSION_DRIVER redis "$INSTALL_DIR/.env"
+set_env QUEUE_CONNECTION redis "$INSTALL_DIR/.env"
+set_env REDIS_HOST 127.0.0.1 "$INSTALL_DIR/.env"
+set_env REDIS_PORT 6379 "$INSTALL_DIR/.env"
+set_env REDIS_PASSWORD null "$INSTALL_DIR/.env"
+set_env HASHIDS_SALT "$(openssl rand -hex 32)" "$INSTALL_DIR/.env"
+set_env MAIL_MAILER log "$INSTALL_DIR/.env"
+set_env PTERODACTYL_TELEMETRY_ENABLED true "$INSTALL_DIR/.env"
+
+cd "$INSTALL_DIR"
+
+log 'Installing PHP dependencies with Composer...'
+"$PHP_BIN" /usr/local/bin/composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+log 'Generating the application key...'
+"$PHP_BIN" artisan key:generate --force --no-interaction
+set_env APP_ENVIRONMENT_ONLY false "$INSTALL_DIR/.env"
+
+log 'Running the database migrations and seeding default data. This may take a moment...'
+"$PHP_BIN" artisan migrate --seed --force --no-interaction
+
+log 'Creating the first root administrator...'
+"$PHP_BIN" artisan p:user:make \
+    --email="$ADMIN_EMAIL" \
+    --username="$ADMIN_USERNAME" \
+    --name-first='Admin' \
+    --name-last='User' \
+    --password="$ADMIN_PASSWORD" \
+    --admin=1 \
+    --no-interaction
+
+log 'Configuring NGINX...'
+NGINX_SITE='/etc/nginx/sites-available/pterodactyl.conf'
+NGINX_HTTP_BACKUP='/root/.pterodactyl-nginx-http.conf'
+
+rm -f /etc/nginx/sites-enabled/default
+
+cat > "$NGINX_SITE" <<'NGINX'
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __DOMAIN__;
+
+    root __PANEL_DIR__/public;
+    index index.html index.htm index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ^~ /assets/ {
+        location ~ /\. {
+            deny all;
+        }
+
+        try_files $uri =404;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    access_log off;
+    error_log /var/log/nginx/pterodactyl.app-error.log error;
+
+    client_max_body_size 100m;
+    client_body_timeout 120s;
+
+    sendfile off;
+
+    location ~ \.php$ {
+        fastcgi_split_path_info ^(.+\.php)(/.+)$;
+        fastcgi_pass unix:__PHP_SOCKET__;
+        fastcgi_index index.php;
+        include fastcgi_params;
+        fastcgi_param PHP_VALUE "upload_max_filesize = 100M \n post_max_size=100M";
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_intercept_errors off;
+        fastcgi_buffer_size 16k;
+        fastcgi_buffers 4 16k;
+        fastcgi_connect_timeout 300;
+        fastcgi_send_timeout 300;
+        fastcgi_read_timeout 300;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+}
+NGINX
+
+sed -i "s|__DOMAIN__|$DOMAIN|g; s|__PANEL_DIR__|$INSTALL_DIR|g; s|__PHP_SOCKET__|$PHP_FPM_SOCKET|g" "$NGINX_SITE"
+ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/pterodactyl.conf
+nginx -t
+systemctl enable --now nginx.service >/dev/null
+systemctl reload nginx.service
+
+FINAL_URL="http://$DOMAIN"
+
+if [[ "$WANT_SSL" -eq 1 ]]; then
+    log "Requesting a Let's Encrypt certificate for $DOMAIN..."
+    cp "$NGINX_SITE" "$NGINX_HTTP_BACKUP"
+
+    if certbot --nginx --non-interactive --agree-tos --no-eff-email --redirect --email "$EMAIL" --domains "$DOMAIN"; then
+        FINAL_URL="https://$DOMAIN"
+    else
+        warn "A certificate for $DOMAIN could not be obtained. The Panel stays available over HTTP at http://$DOMAIN."
+        cp "$NGINX_HTTP_BACKUP" "$NGINX_SITE"
+        nginx -t >/dev/null 2>&1 && systemctl reload nginx.service || true
+    fi
+
+    rm -f "$NGINX_HTTP_BACKUP"
+fi
+
+if [[ "$FINAL_URL" == https://* ]]; then
+    HTTPS_LABEL="enabled with Let's Encrypt"
+else
+    HTTPS_LABEL='disabled (HTTP)'
+fi
+
+set_env APP_URL "$FINAL_URL" "$INSTALL_DIR/.env"
+
+# The Panel directory must belong to the web server user; do this after the last .env edit.
+log 'Setting file ownership and permissions...'
+chown -R www-data:www-data "$INSTALL_DIR"
+find "$INSTALL_DIR/storage" "$INSTALL_DIR/bootstrap/cache" -type d -exec chmod 775 {} +
+find "$INSTALL_DIR/storage" "$INSTALL_DIR/bootstrap/cache" -type f -exec chmod 664 {} +
+chmod 640 "$INSTALL_DIR/.env"
+
+log 'Creating the queue worker and scheduler...'
+cat > /etc/systemd/system/pteroq.service <<EOF
+[Unit]
+Description=Pterodactyl Queue Worker
+After=redis-server.service mariadb.service
+
+[Service]
+User=www-data
+Group=www-data
+Restart=always
+ExecStart=$PHP_BIN $INSTALL_DIR/artisan queue:work --queue=high,standard,low --sleep=3 --tries=3
+StartLimitInterval=180
+StartLimitBurst=30
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+chmod 644 /etc/systemd/system/pteroq.service
+
+cat > /etc/cron.d/pterodactyl <<EOF
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * www-data $PHP_BIN $INSTALL_DIR/artisan schedule:run >> /dev/null 2>&1
+EOF
+
+chmod 644 /etc/cron.d/pterodactyl
+
+systemctl daemon-reload
+systemctl enable --now pteroq.service cron.service >/dev/null
+
+CREDENTIAL_FILE='/root/pterodactyl-install-credentials.txt'
+umask 077
+cat > "$CREDENTIAL_FILE" <<EOF
+Pterodactyl Panel URL: $FINAL_URL
+Root administrator email: $ADMIN_EMAIL
+Root administrator username: $ADMIN_USERNAME
+Root administrator password: $ADMIN_PASSWORD
+Install directory: $INSTALL_DIR
+Database: $DB_NAME
+Database user: $DB_USER
+Database password: $DB_PASSWORD
+EOF
+chmod 600 "$CREDENTIAL_FILE"
+umask 022
+
+HTTP_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -H "Host: $DOMAIN" http://127.0.0.1/ || true)
+
+if [[ ! "$HTTP_STATUS" =~ ^(2|3)[0-9][0-9]$ ]]; then
+    warn "The local web check returned HTTP '${HTTP_STATUS:-no response}'. Check: tail -n 50 /var/log/nginx/pterodactyl.app-error.log"
+fi
+
+cat <<EOF
+
+========================================================================
+ Pterodactyl Panel installation is complete
+========================================================================
+ URL:              $FINAL_URL
+ Admin email:      $ADMIN_EMAIL
+ Admin username:   $ADMIN_USERNAME
+ Admin password:   $ADMIN_PASSWORD
+
+ Install directory: $INSTALL_DIR
+ Credentials file:  $CREDENTIAL_FILE (root-only, chmod 600)
+ HTTPS:             $HTTPS_LABEL
+========================================================================
+
+Next steps:
+  1. Open $FINAL_URL and sign in with the administrator account above.
+  2. Change the administrator password and delete $CREDENTIAL_FILE after saving it.
+  3. Back up the APP_KEY in $INSTALL_DIR/.env; losing it makes encrypted data unrecoverable.
+  4. Configure SMTP mail in Admin settings or in .env (mail currently logs instead of sending).
+  5. If a firewall is enabled, allow web traffic: sudo ufw allow 'Nginx Full'.
+  6. Install Wings on each game-server node separately; this installer only installs the Panel.
+EOF
+
+exit 0

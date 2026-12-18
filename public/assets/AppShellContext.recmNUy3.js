@@ -1,0 +1,1 @@
+import{r as e}from"./chunk.QTnfLwEv.js";import{t}from"./react.DdMT624J.js";var n=e(t()),r=(0,n.createContext)(!1);function i(){return(0,n.use)(r)}export{i as n,r as t};

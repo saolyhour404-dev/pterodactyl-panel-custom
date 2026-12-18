@@ -1,0 +1,1 @@
+import{Ca as e,Ka as t,eo as n}from"./theme.B4KUJar9.js";var r=()=>{let r=t(),i=n({strict:!1});return{pathname:r.pathname,search:r.search,params:e(i)}};export{r as t};

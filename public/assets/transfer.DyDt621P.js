@@ -1,0 +1,1 @@
+var e=new Map([[`pending`,`pending`],[`processing`,`processing`],[`cancelling`,`cancelling`],[`failure`,`failed`],[`failed`,`failed`],[`cancelled`,`failed`],[`completed`,`completed`],[`success`,`success`]]),t=t=>e.get(t.trim().toLowerCase())??null,n=e=>e===`completed`||e===`success`;export{t as n,n as t};

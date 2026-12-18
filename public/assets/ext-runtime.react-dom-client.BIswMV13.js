@@ -1,0 +1,1 @@
+import{r as e}from"./chunk.QTnfLwEv.js";import{t}from"./client.CbBsCz-R.js";import{t as n}from"./react-dom.BGVIq3mQ.js";var r=e(t()),i=e(n()),a=r.createRoot,o=r.default,s=r.hydrateRoot,c=i.version;export{a as createRoot,o as default,s as hydrateRoot,c as version};

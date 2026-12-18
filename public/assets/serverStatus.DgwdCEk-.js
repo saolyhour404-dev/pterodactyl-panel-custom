@@ -1,0 +1,1 @@
+var e=new Set([`installing`,`install_failed`,`reinstall_failed`]),t=`This server is configured to skip its egg's install script. Reinstalling is not available until that setting is disabled.`,n=t=>t!==null&&e.has(t),r=(e,t)=>!t||n(e);export{r as n,n as r,t};

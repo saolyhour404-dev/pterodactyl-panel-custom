@@ -1,0 +1,1 @@
+import{pn as e}from"./theme.B4KUJar9.js";import{r as t}from"./useMutation.CS8F3eE-.js";var n=()=>({...e()}),r=e=>t({...n(),...e});export{r as n,n as t};

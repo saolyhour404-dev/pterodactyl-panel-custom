@@ -1,0 +1,68 @@
+name: Ubuntu installer release
+
+on:
+  push:
+    tags:
+      - "installer-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    name: Build and publish Ubuntu installer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Build the compiled Panel frontend
+        run: npm run build
+      - name: Build the single-file Ubuntu installer
+        run: node scripts/build-ubuntu-installer.mjs
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pterodactyl-installer-ubuntu
+          path: |
+            dist/pterodactyl-installer-ubuntu.sh
+            dist/pterodactyl-installer-ubuntu.sh.sha256
+          if-no-files-found: error
+      - name: Publish or update the GitHub release
+        if: startsWith(github.ref, 'refs/tags/installer-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="$RUNNER_TEMP/ubuntu-installer-release-notes.md"
+          cat > "$notes" <<'EOF'
+          Self-extracting Ubuntu installer for this customized Pterodactyl Panel.
+
+          ## Install on Ubuntu
+
+          Use the one-command bootstrap from the repository README, or download `pterodactyl-installer-ubuntu.sh` from this release and run:
+
+          ```bash
+          sudo bash pterodactyl-installer-ubuntu.sh --domain panel.example.com --email you@example.com
+          ```
+
+          See docs/INSTALL-UBUNTU.md for requirements and options.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist/pterodactyl-installer-ubuntu.sh \
+              dist/pterodactyl-installer-ubuntu.sh.sha256 \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist/pterodactyl-installer-ubuntu.sh \
+              dist/pterodactyl-installer-ubuntu.sh.sha256 \
+              --title "Ubuntu installer $TAG" \
+              --notes-file "$notes" \
+              --latest
+          fi

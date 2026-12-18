@@ -1,0 +1,1 @@
+import{a as e,b as t,i as n}from"./useMutation.CS8F3eE-.js";function r(r,i){return n({...r,enabled:!0,suspense:!0,throwOnError:e,placeholderData:void 0},t,i)}export{r as t};

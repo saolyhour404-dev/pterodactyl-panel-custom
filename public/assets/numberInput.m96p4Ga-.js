@@ -1,0 +1,1 @@
+var e=(e,t)=>({value:n})=>n===null?e:t?.(n),t=e=>{if(e===null)throw Error(`A required number input was submitted while empty.`);return e};export{t as n,e as t};

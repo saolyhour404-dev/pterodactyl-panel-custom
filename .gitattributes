@@ -1,0 +1,6 @@
+* text=auto
+
+# Ubuntu installers are executed by bash on Linux; always keep them LF even on Windows checkouts.
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

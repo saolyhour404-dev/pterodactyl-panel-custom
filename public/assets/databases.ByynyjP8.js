@@ -1,0 +1,1 @@
+var e=({connectionString:e,name:t,password:n,username:r})=>{let i=new URLSearchParams({user:r});return n&&i.set(`password`,n),`jdbc:mysql://${e}/${t}?${i.toString()}`},t=e=>{let t=e.indexOf(`_`);return t===-1?e:e.slice(t+1)};export{t as n,e as t};

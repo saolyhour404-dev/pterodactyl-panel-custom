@@ -1,0 +1,1 @@
+import{R as e}from"./theme.B19Rk7O_.js";function t(){let t=e();if(!t)throw Error(`Server views render once their server has loaded.`);return t}export{t};

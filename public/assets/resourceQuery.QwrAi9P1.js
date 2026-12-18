@@ -1,0 +1,1 @@
+var e=(e,t)=>({...e,...t,enabled:e.enabled&&t?.enabled!==!1});export{e as t};

@@ -1,0 +1,548 @@
+[
+  {
+    "slug": "login",
+    "label": "Sign in",
+    "group": "Sign in & recovery",
+    "title": "Sign in · Pterodactyl preview",
+    "headings": [
+      "Hosting control, made simple.",
+      "Welcome back"
+    ],
+    "bodyStart": "Pterodactyl Your servers, in one place. Hosting control, made simple. Everything you need to run and manage your game servers, without the noise. Live server in",
+    "bodyChars": 531,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "checkpoint",
+    "label": "Two-step verification",
+    "group": "Sign in & recovery",
+    "title": "Two-step verification · Pterodactyl preview",
+    "headings": [
+      "Hosting control, made simple.",
+      "Verify it's you"
+    ],
+    "bodyStart": "Pterodactyl Your servers, in one place. Hosting control, made simple. Everything you need to run and manage your game servers, without the noise. Live server in",
+    "bodyChars": 570,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "forgot-password",
+    "label": "Forgot password",
+    "group": "Sign in & recovery",
+    "title": "Forgot password · Pterodactyl preview",
+    "headings": [
+      "Hosting control, made simple.",
+      "Reset your password"
+    ],
+    "bodyStart": "Pterodactyl Your servers, in one place. Hosting control, made simple. Everything you need to run and manage your game servers, without the noise. Live server in",
+    "bodyChars": 561,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "reset-password",
+    "label": "Reset password",
+    "group": "Sign in & recovery",
+    "title": "Reset password · Pterodactyl preview",
+    "headings": [
+      "Hosting control, made simple.",
+      "Create a new password"
+    ],
+    "bodyStart": "Pterodactyl Your servers, in one place. Hosting control, made simple. Everything you need to run and manage your game servers, without the noise. Live server in",
+    "bodyChars": 591,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "dashboard",
+    "label": "Dashboard",
+    "group": "Workspace",
+    "title": "Dashboard",
+    "headings": [
+      "Servers"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings alex alex@example.test Servers Monitor usage and open a server to pick up where you left of",
+    "bodyChars": 623,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "account-overview",
+    "label": "Account overview",
+    "group": "Workspace",
+    "title": "Account Overview",
+    "headings": [
+      "Account",
+      "Update Password",
+      "Update Email Address",
+      "Two-Step Verification"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Settings Account API Credentials SSH Keys Activity alex alex@example.test Account Manage your pro",
+    "bodyChars": 614,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "account-api",
+    "label": "API credentials",
+    "group": "Workspace",
+    "title": "Account API",
+    "headings": [
+      "API credentials",
+      "Create API Key",
+      "API Keys"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Settings Account API Credentials SSH Keys Activity alex alex@example.test API credentials Create ",
+    "bodyChars": 541,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "account-ssh",
+    "label": "SSH keys",
+    "group": "Workspace",
+    "title": "SSH Keys",
+    "headings": [
+      "SSH keys",
+      "Add SSH Key",
+      "SSH Keys"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Settings Account API Credentials SSH Keys Activity alex alex@example.test SSH keys Add and manage",
+    "bodyChars": 485,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "account-activity",
+    "label": "Account activity",
+    "group": "Workspace",
+    "title": "Account Activity Log",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Settings Account API Credentials SSH Keys Activity alex alex@example.test alex — user:account.ema",
+    "bodyChars": 397,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-console",
+    "label": "Server console",
+    "group": "Server tools",
+    "title": "Console",
+    "headings": [
+      "Survival",
+      "CPU Load",
+      "Memory",
+      "Network"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 623,
+    "width": 1440,
+    "height": 1160,
+    "errors": []
+  },
+  {
+    "slug": "server-files",
+    "label": "File manager",
+    "group": "Server tools",
+    "title": "File Manager",
+    "headings": [
+      "File manager"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 455,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-file-editor",
+    "label": "File editor",
+    "group": "Server tools",
+    "title": "File editor · Pterodactyl preview",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 314,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-databases",
+    "label": "Databases",
+    "group": "Server tools",
+    "title": "Databases",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 445,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-network",
+    "label": "Network",
+    "group": "Server tools",
+    "title": "Network",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 442,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-startup",
+    "label": "Startup",
+    "group": "Server tools",
+    "title": "Startup Settings",
+    "headings": [
+      "Startup Command",
+      "Docker Image",
+      "Variables"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 652,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-activity",
+    "label": "Server activity",
+    "group": "Server tools",
+    "title": "Activity Log",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 472,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-schedules",
+    "label": "Schedules",
+    "group": "Server tools",
+    "title": "Schedules",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 567,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-schedule-detail",
+    "label": "Schedule detail",
+    "group": "Server tools",
+    "title": "Schedules",
+    "headings": [
+      "Nightly restartActive"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 568,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-users",
+    "label": "Subusers",
+    "group": "Server tools",
+    "title": "Users",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 362,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-users-create",
+    "label": "Create subuser",
+    "group": "Server tools",
+    "title": "Create Subuser",
+    "headings": [
+      "Create new subuser"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 1439,
+    "width": 1440,
+    "height": 1726,
+    "errors": []
+  },
+  {
+    "slug": "server-backups",
+    "label": "Backups",
+    "group": "Server tools",
+    "title": "Backups",
+    "headings": [],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 674,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "server-settings",
+    "label": "Server settings",
+    "group": "Server tools",
+    "title": "Settings",
+    "headings": [
+      "SFTP Details",
+      "Debug Information",
+      "Change Server Details",
+      "Reinstall Server"
+    ],
+    "bodyStart": "Pterodactyl Search Ctrl+/ Workspace Dashboard Account Settings Active server Survival Running Server tools Console Files Databases Schedules Users Backups Netwo",
+    "bodyChars": 741,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-overview",
+    "label": "Admin overview",
+    "group": "Administration",
+    "title": "Admin Overview",
+    "headings": [
+      "Administration"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 884,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-activity",
+    "label": "Admin activity",
+    "group": "Administration",
+    "title": "Admin · Activity",
+    "headings": [
+      "Activity"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 623,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-settings",
+    "label": "Settings · General",
+    "group": "Administration",
+    "title": "Admin · Settings",
+    "headings": [
+      "Settings",
+      "General",
+      "Logo"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 855,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-settings-mail",
+    "label": "Settings · Mail",
+    "group": "Administration",
+    "title": "Admin · Settings",
+    "headings": [
+      "Settings",
+      "Mail Configuration"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 562,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-settings-advanced",
+    "label": "Settings · Advanced",
+    "group": "Administration",
+    "title": "Admin · Settings",
+    "headings": [
+      "Settings",
+      "reCAPTCHA",
+      "HTTP Connections",
+      "Automatic Allocation Creation"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 769,
+    "width": 1440,
+    "height": 1072,
+    "errors": []
+  },
+  {
+    "slug": "admin-users",
+    "label": "Users",
+    "group": "Administration",
+    "title": "Admin · Users",
+    "headings": [
+      "Users"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 590,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-locations",
+    "label": "Locations",
+    "group": "Administration",
+    "title": "Admin · Locations",
+    "headings": [
+      "Locations"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 553,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-nodes",
+    "label": "Nodes",
+    "group": "Administration",
+    "title": "Admin · Nodes",
+    "headings": [
+      "Nodes"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 828,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-servers",
+    "label": "Servers",
+    "group": "Administration",
+    "title": "Admin · Servers",
+    "headings": [
+      "Servers"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 793,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-databases",
+    "label": "Database hosts",
+    "group": "Administration",
+    "title": "Admin · Database Hosts",
+    "headings": [
+      "Database Hosts"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 586,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-mounts",
+    "label": "Mounts",
+    "group": "Administration",
+    "title": "Admin · Mounts",
+    "headings": [
+      "Mounts"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 620,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-eggs",
+    "label": "Eggs",
+    "group": "Administration",
+    "title": "Admin · Eggs",
+    "headings": [
+      "Eggs"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 760,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-tags",
+    "label": "Tags",
+    "group": "Administration",
+    "title": "Admin · Tags",
+    "headings": [
+      "Tags"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 479,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-extensions",
+    "label": "Extensions",
+    "group": "Administration",
+    "title": "Admin · Extensions",
+    "headings": [
+      "Extensions",
+      "Votes",
+      "Announcements"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 509,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-themes",
+    "label": "Themes",
+    "group": "Administration",
+    "title": "Admin · Themes",
+    "headings": [
+      "Themes",
+      "Classic",
+      "Aurora",
+      "Paper"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 849,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  },
+  {
+    "slug": "admin-api",
+    "label": "Application API",
+    "group": "Administration",
+    "title": "Admin · Application API",
+    "headings": [
+      "Application API"
+    ],
+    "bodyStart": "Skip to content Pterodactyl Search Ctrl+/ Workspace Dashboard Admin Account Settings Administration Overview Activity Settings Users Locations Nodes Servers Dat",
+    "bodyChars": 654,
+    "width": 1440,
+    "height": 1000,
+    "errors": []
+  }
+]

@@ -1,0 +1,1 @@
+var e=e=>{if(e.length<2)return`A name must be at least 2 characters.`;if(e.length>64)return`A name must not exceed 64 characters.`};export{e as t};

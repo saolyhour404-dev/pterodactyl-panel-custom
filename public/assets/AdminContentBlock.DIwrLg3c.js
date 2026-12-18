@@ -1,0 +1,1 @@
+import{r as e}from"./chunk.QTnfLwEv.js";import{Yt as t,rr as n}from"./events.BGmvPwKR.js";import{t as r}from"./jsx-runtime.C-P1bSr0.js";var i=e(r()),a=({heading:e,description:r,children:a,...o})=>(0,i.jsxs)(n,{...o,children:[(0,i.jsx)(t,{title:e,description:r}),a]});export{a as t};
