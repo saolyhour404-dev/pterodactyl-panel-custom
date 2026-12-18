@@ -7,6 +7,7 @@ PAYLOAD_MARKER_REGEX='^__PANEL_SOURCE_ARCHIVE_v1__$'
 
 INSTALL_DIR='/var/www/pterodactyl'
 DOMAIN=''
+PANEL_URL_INPUT=''
 EMAIL=''
 SKIP_SSL=0
 ADMIN_EMAIL=''
@@ -37,7 +38,7 @@ trap 'printf "\n\033[1;31mError:\033[0m command failed at line %s: %s\n" "$LINEN
 usage() {
     cat <<'EOF'
 Usage:
-  sudo bash pterodactyl-installer-ubuntu.sh --domain panel.example.com --email you@example.com
+  sudo bash pterodactyl-installer-ubuntu.sh --panel-url https://panel.example.com --email you@example.com
 
 Installs this customized Pterodactyl Panel (including its compiled frontend) on a
 fresh Ubuntu server with PHP 8.3, MariaDB, Redis, NGINX, a queue worker, and the
@@ -46,17 +47,25 @@ scheduler. The installer does not install Wings.
 Required:
   --domain HOST            Public hostname for the Panel, e.g. panel.example.com.
                            Point its DNS A/AAAA record at this server before running.
+                           Alternatively pass --panel-url.
 
 Options:
-  --email EMAIL            Email for Let's Encrypt. When provided, HTTPS is requested
-                           automatically with Certbot and HTTP is redirected to HTTPS.
+  --panel-url URL, --url URL
+                           Panel URL or hostname, e.g. https://panel.example.com.
+                           HTTPS is requested automatically for a hostname; use
+                           http:// or --skip-ssl for HTTP. Must not contain a port,
+                           path, or query; use --domain for a bare hostname.
+  --email EMAIL            Contact email for Let's Encrypt. Also used as the initial
+                           administrator email when --admin-email is omitted.
+                           HTTPS with Certbot is enabled automatically for a hostname.
   --skip-ssl               Do not request an HTTPS certificate. The Panel stays on HTTP.
-  --admin-email EMAIL      Initial root administrator email. Defaults to --email when
-                           provided, otherwise admin@<domain> for a domain name.
+  --admin-email EMAIL      Initial root administrator email. Also used as the Let's
+                           Encrypt contact when --email is omitted. Defaults to --email
+                           when provided, otherwise admin@<domain> for a domain name.
   --admin-username NAME    Initial root administrator username. Default: admin.
   --admin-password PASSWORD
-                           Initial root administrator password. A strong password is
-                           generated and saved under /root when omitted.
+                           Initial root administrator password (minimum 8 characters).
+                           A strong password is generated and shown when omitted.
   --db-name NAME           Database name. Default: panel.
   --db-user USER           Database username. Default: pterodactyl.
   --db-password PASSWORD   Database password. Generated when omitted. Allowed characters
@@ -94,7 +103,7 @@ while [[ $# -gt 0 ]]; do
     esac
 
     case "$opt" in
-        --domain|--email|--admin-email|--admin-username|--admin-password|--db-name|--db-user|--db-password|--install-dir)
+        --domain|--panel-url|--url|--email|--admin-email|--admin-username|--admin-password|--db-name|--db-user|--db-password|--install-dir)
             if [[ "$inline" -eq 0 ]]; then
                 [[ $# -gt 0 ]] || die "Option $opt requires a value."
                 value=$1
@@ -103,6 +112,7 @@ while [[ $# -gt 0 ]]; do
 
             case "$opt" in
                 --domain) DOMAIN=$value ;;
+                --panel-url|--url) PANEL_URL_INPUT=$value ;;
                 --email) EMAIL=$value ;;
                 --admin-email) ADMIN_EMAIL=$value ;;
                 --admin-username) ADMIN_USERNAME=$value ;;
@@ -128,14 +138,46 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Validate options before touching the system.
-if [[ -z "$DOMAIN" ]]; then
-    die "--domain is required. Example: --domain panel.example.com"
+if [[ -z "$DOMAIN" && -z "$PANEL_URL_INPUT" ]]; then
+    die "--domain or --panel-url is required. Example: --panel-url https://panel.example.com"
+fi
+
+if [[ -n "$PANEL_URL_INPUT" ]]; then
+    panel_url=$PANEL_URL_INPUT
+    panel_scheme=''
+
+    if [[ "$panel_url" =~ ^([A-Za-z][A-Za-z0-9+.-]*)://(.*)$ ]]; then
+        panel_scheme=${BASH_REMATCH[1],,}
+        panel_url=${BASH_REMATCH[2]}
+    fi
+
+    if [[ -n "$panel_scheme" && "$panel_scheme" != 'http' && "$panel_scheme" != 'https' ]]; then
+        die "Invalid --panel-url scheme '$panel_scheme'. Use https://panel.example.com or http://panel.example.com."
+    fi
+
+    panel_url=${panel_url%/}
+
+    if [[ "$panel_url" == */* || "$panel_url" == *\?* || "$panel_url" == *'#'* || "$panel_url" == *:* || "$panel_url" == *@* ]]; then
+        die "Invalid --panel-url '$PANEL_URL_INPUT'. Use a hostname such as https://panel.example.com without a port, path, or query."
+    fi
+
+    panel_host=${panel_url,,}
+
+    if [[ -n "$DOMAIN" && "${DOMAIN,,}" != "$panel_host" ]]; then
+        die "--domain and --panel-url point to different hosts."
+    fi
+
+    DOMAIN=$panel_host
+
+    if [[ "$panel_scheme" == 'http' ]]; then
+        SKIP_SSL=1
+    fi
 fi
 
 DOMAIN=${DOMAIN,,}
 
 if [[ ${#DOMAIN} -gt 253 || ! "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ || "$DOMAIN" == *..* || "$DOMAIN" == *.-* || "$DOMAIN" == *-.* ]]; then
-    die "Invalid --domain '$DOMAIN'. Use a hostname such as panel.example.com, without http:// or a path."
+    die "Invalid domain '$DOMAIN'. Use a hostname such as panel.example.com (without http:// or a path) with --domain, or a full URL such as https://panel.example.com with --panel-url."
 fi
 
 email_regex='^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
@@ -187,6 +229,8 @@ fi
 if [[ ! "$ADMIN_EMAIL" =~ $email_regex ]]; then
     die "Invalid --admin-email '$ADMIN_EMAIL'."
 fi
+
+CERT_EMAIL=${EMAIL:-$ADMIN_EMAIL}
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
     die "Run this installer as root: sudo bash $0 --domain $DOMAIN"
@@ -263,14 +307,13 @@ if [[ -z "$DB_PASSWORD" ]]; then
 fi
 
 WANT_SSL=0
-if [[ "$SKIP_SSL" -eq 0 && -n "$EMAIL" ]]; then
+
+if [[ "$SKIP_SSL" -eq 0 ]]; then
     if [[ "$DOMAIN" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$DOMAIN" == 'localhost' ]]; then
         warn "Let's Encrypt needs a public hostname, so HTTPS is skipped for '$DOMAIN'. The Panel will use HTTP."
     else
         WANT_SSL=1
     fi
-elif [[ "$SKIP_SSL" -eq 0 ]]; then
-    log 'No --email was supplied, so automatic HTTPS is skipped. The Panel will use HTTP.'
 fi
 
 HTTPS_LABEL='disabled (HTTP)'
@@ -497,7 +540,7 @@ if [[ "$WANT_SSL" -eq 1 ]]; then
     log "Requesting a Let's Encrypt certificate for $DOMAIN..."
     cp "$NGINX_SITE" "$NGINX_HTTP_BACKUP"
 
-    if certbot --nginx --non-interactive --agree-tos --no-eff-email --redirect --email "$EMAIL" --domains "$DOMAIN"; then
+    if certbot --nginx --non-interactive --agree-tos --no-eff-email --redirect --email "$CERT_EMAIL" --domains "$DOMAIN"; then
         FINAL_URL="https://$DOMAIN"
     else
         warn "A certificate for $DOMAIN could not be obtained. The Panel stays available over HTTP at http://$DOMAIN."
@@ -510,8 +553,10 @@ fi
 
 if [[ "$FINAL_URL" == https://* ]]; then
     HTTPS_LABEL="enabled with Let's Encrypt"
+    CERT_SUMMARY=$CERT_EMAIL
 else
     HTTPS_LABEL='disabled (HTTP)'
+    CERT_SUMMARY='not used'
 fi
 
 set_env APP_URL "$FINAL_URL" "$INSTALL_DIR/.env"
@@ -559,13 +604,17 @@ CREDENTIAL_FILE='/root/pterodactyl-install-credentials.txt'
 umask 077
 cat > "$CREDENTIAL_FILE" <<EOF
 Pterodactyl Panel URL: $FINAL_URL
+HTTPS: $HTTPS_LABEL
+Let's Encrypt certificate email: $CERT_SUMMARY
 Root administrator email: $ADMIN_EMAIL
 Root administrator username: $ADMIN_USERNAME
 Root administrator password: $ADMIN_PASSWORD
 Install directory: $INSTALL_DIR
-Database: $DB_NAME
+Database host: 127.0.0.1:3306
+Database name: $DB_NAME
 Database user: $DB_USER
 Database password: $DB_PASSWORD
+Redis: 127.0.0.1:6379
 EOF
 chmod 600 "$CREDENTIAL_FILE"
 umask 022
@@ -581,14 +630,24 @@ cat <<EOF
 ========================================================================
  Pterodactyl Panel installation is complete
 ========================================================================
- URL:              $FINAL_URL
- Admin email:      $ADMIN_EMAIL
- Admin username:   $ADMIN_USERNAME
- Admin password:   $ADMIN_PASSWORD
+ Panel URL:             $FINAL_URL
+ HTTPS:                 $HTTPS_LABEL
+ Certificate email:     $CERT_SUMMARY
+ Admin email:           $ADMIN_EMAIL
+ Admin username:        $ADMIN_USERNAME
+ Admin password:        $ADMIN_PASSWORD
 
- Install directory: $INSTALL_DIR
- Credentials file:  $CREDENTIAL_FILE (root-only, chmod 600)
- HTTPS:             $HTTPS_LABEL
+ Database host:         127.0.0.1:3306
+ Database name:         $DB_NAME
+ Database user:         $DB_USER
+ Database password:     $DB_PASSWORD
+ Redis:                 127.0.0.1:6379
+
+ Install directory:     $INSTALL_DIR
+ PHP version:           8.3
+ Queue worker:          pteroq.service
+ Scheduler:             /etc/cron.d/pterodactyl
+ Credentials file:      $CREDENTIAL_FILE (root-only, chmod 600)
 ========================================================================
 
 Next steps:

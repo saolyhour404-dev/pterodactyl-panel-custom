@@ -18,12 +18,13 @@ if [[ "${1:-}" == '-h' || "${1:-}" == '--help' ]]; then
 Install this customized Pterodactyl Panel on a fresh Ubuntu server.
 
 Run as root:
-  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --domain panel.example.com --email you@example.com
+  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
 
 The bootstrap downloads the latest GitHub release installer and its SHA-256 checksum,
-verifies the checksum, and then runs the installer. Pass --skip-ssl for HTTP only,
-or --admin-email/--admin-password/--admin-username to control the first administrator.
-Pass --check to download and verify the release asset without running the installer.
+verifies the checksum, and then runs the installer. HTTPS is requested automatically for
+a hostname; pass --skip-ssl for HTTP only. Use --admin-email/--admin-password/
+--admin-username to control the first administrator. Pass --check to download and
+verify the release asset without running the installer.
 EOF
     exit 0
 fi

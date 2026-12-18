@@ -9,7 +9,7 @@ The root `install.sh` bootstrap downloads the latest installer release asset and
 On a fresh Ubuntu server with `sudo`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --domain panel.example.com --email you@example.com
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
 ```
 
 This single command:
@@ -25,7 +25,7 @@ The one-liner requires the repository and installer release to be publicly acces
 
 - A **fresh Ubuntu server**: 22.04, 24.04, or 26.04 LTS, with `root`/`sudo` access and systemd.
 - For automatic HTTPS: a **public hostname** (for example `panel.example.com`) whose DNS A/AAAA record already points to the server. Ports **80 and 443** must be reachable from the internet before you run the installer.
-- For an IP-only/HTTP install: use `--skip-ssl` and include `--admin-email`.
+- For an IP-only/HTTP install: use `http://...` with `--panel-url` (or pass `--skip-ssl`) and include `--admin-email`.
 - The default install directory is `/var/www/pterodactyl`. The installer refuses to continue if it already contains files; it is a fresh-install installer, not an upgrade tool.
 - Internet access to GitHub, Ubuntu repositories, getcomposer.org, and Let's Encrypt (when HTTPS is requested).
 - This installs the **Panel only**. Install **Wings** separately on each game-server node afterward.
@@ -39,23 +39,33 @@ sudo ufw allow 'Nginx Full'
 ## Install over HTTP (for example, using a server IP)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --domain 203.0.113.10 --skip-ssl --admin-email you@example.com
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url http://203.0.113.10 --admin-email you@example.com
 ```
 
-Use your server's IP address in place of `203.0.113.10`. You can also use a hostname with `--skip-ssl` if you have not set up DNS yet.
+Use your server's IP address in place of `203.0.113.10`. `--panel-url http://...` automatically disables HTTPS. You can also use a hostname with `--skip-ssl` if you have not set up DNS yet.
 
-## Choose a separate administrator email or password
+## Custom panel URL and automatic certificate
+
+Use `--panel-url` for the URL you want to open, for example `https://panel.example.com` or `http://panel.example.com`. A hostname with `https://` and no `--skip-ssl` automatically requests a Let's Encrypt certificate for that exact hostname and redirects HTTP to HTTPS. You can also pass a bare hostname with `--domain panel.example.com`; both forms are accepted.
+
+Set the DNS A/AAAA record for the hostname to this server before running the command, and make sure ports 80 and 443 are reachable. If a certificate cannot be issued, the installer restores the HTTP NGINX config and tells you at the end.
+
+## Set the administrator email and password
+
+The initial administrator email comes from `--admin-email`. When it is omitted, the installer uses `--email`; for a hostname with neither option it uses `admin@<domain>`. The certificate contact is `--email` when supplied, otherwise the administrator email.
+
+To set your own administrator login:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- \
-  --domain panel.example.com \
+  --panel-url https://panel.example.com \
   --email you@example.com \
   --admin-email admin@example.com \
   --admin-password 'choose-a-long-password' \
   --admin-username paneladmin
 ```
 
-With `--admin-password`, choose a value of at least 8 characters. Passwords supplied on the command line may be visible to other local users through process listings; when possible, let the installer generate the password and read it from the root-only credentials file.
+`--admin-password` must be at least 8 characters. Leave it out and the installer generates a strong password for you. Passwords supplied on the command line may be visible to other local users through process listings; when possible, let the installer generate the password and read it from the root-only credentials file. To use the same email for the administrator login and Let's Encrypt, provide only `--email` and omit `--admin-email`.
 
 To view the underlying installer options:
 
@@ -63,7 +73,7 @@ To view the underlying installer options:
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --help
 ```
 
-`--email` is used for Let's Encrypt and becomes the initial administrator email when `--admin-email` is not supplied. Provide the real hostname in `--domain`; it must be reachable and not contain `http://`. Run with `--skip-ssl` if a domain certificate cannot be issued yet.
+At the end, the installer prints the complete details: Panel URL and HTTPS status, certificate email, administrator email/username/password, database host/name/user/password, Redis address, install directory, PHP version, queue worker, scheduler, and the credentials file path. The same credentials are saved to `/root/pterodactyl-install-credentials.txt` with mode `600`.
 
 ## What the installer does
 
@@ -72,11 +82,11 @@ curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-
 3. Creates the Panel database and a dedicated database user with generated credentials.
 4. Copies the bundled Panel source (including `public/assets`) to `/var/www/pterodactyl`.
 5. Writes a production `.env` using MariaDB and Redis, installs PHP dependencies with Composer, generates `APP_KEY`, runs `migrate --seed --force`, and creates the first root administrator.
-6. Configures NGINX and, unless `--skip-ssl` is passed, requests a Let's Encrypt certificate and redirects HTTP to HTTPS.
+6. Configures NGINX for the supplied panel URL and, for a hostname unless `--skip-ssl`/`http://` is used, requests a Let's Encrypt certificate and redirects HTTP to HTTPS.
 7. Installs `pteroq.service` for the queue worker and `/etc/cron.d/pterodactyl` for the scheduler.
-8. Writes the generated credentials to `/root/pterodactyl-install-credentials.txt` (`chmod 600`) and prints them once.
+8. Writes the generated credentials to `/root/pterodactyl-install-credentials.txt` (`chmod 600`) and prints all administrator and database details once.
 
-The administrator password and database password are generated with OpenSSL when omitted. The initial admin username defaults to `admin` and the initial admin email defaults to `--email` (or `admin@<domain>` for a hostname when `--email` was not supplied).
+The administrator password and database password are generated with OpenSSL when omitted. The initial admin username defaults to `admin`. To choose an administrator email use `--admin-email`; it also becomes the Let's Encrypt contact when `--email` is not passed. To set the password use `--admin-password`; without it, a generated password is printed in the final summary.
 
 ## Manual download from GitHub Release
 
@@ -84,10 +94,10 @@ If you prefer to download the installer yourself, open the [latest installer rel
 
 ```bash
 sha256sum -c pterodactyl-installer-ubuntu.sh.sha256
-sudo bash pterodactyl-installer-ubuntu.sh --domain panel.example.com --email you@example.com
+sudo bash pterodactyl-installer-ubuntu.sh --panel-url https://panel.example.com --email you@example.com
 ```
 
-Add `--skip-ssl --admin-email you@example.com` for an HTTP-only install.
+Add `--skip-ssl --admin-email you@example.com` for an HTTP-only install, or use `--panel-url http://...` with `--admin-email`.
 
 ## After installation
 

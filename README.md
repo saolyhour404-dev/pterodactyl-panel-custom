@@ -46,11 +46,13 @@ stable release line lives on [`1.0-develop`](https://github.com/pterodactyl/pane
 This customized build can be installed on a fresh Ubuntu server directly from GitHub:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --domain panel.example.com --email you@example.com
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
 ```
 
 The command downloads the latest installer release, verifies its SHA-256 checksum, then installs PHP, MariaDB, Redis,
-NGINX, the compiled Panel frontend, banner settings, and admin console. See the
+NGINX, the compiled Panel frontend, banner settings, and admin console. Your custom `--panel-url` domain gets an
+automatic Let's Encrypt certificate. Set the administrator email with `--admin-email`; leave `--admin-password` out
+for a generated password, or set your own. The final summary prints the administrator and database credentials. See the
 [Ubuntu installation guide](docs/INSTALL-UBUNTU.md) for requirements, HTTPS/IP options, and post-install steps.
 
 ## Sponsors
