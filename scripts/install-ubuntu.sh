@@ -36,6 +36,36 @@ cleanup() {
 trap cleanup EXIT
 trap 'printf "\n\033[1;31mError:\033[0m command failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
+# Some terminal/sudo setups run the piped installer in a background process group,
+# which makes terminal reads and stty calls stop the script. Move our process group
+# to the foreground of the controlling terminal before prompting.
+ensure_foreground_tty() {
+    local current_group='' foreground_group=''
+
+    current_group=$(ps -o pgid= -p "$$" 2>/dev/null | tr -d '[:space:]' || true)
+    foreground_group=$(ps -o tpgid= -p "$$" 2>/dev/null | tr -d '[:space:]' || true)
+
+    [[ -n "$current_group" && -n "$foreground_group" && "$current_group" != "$foreground_group" ]] || return 0
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import os, signal, sys
+try:
+    fd = os.open("/dev/tty", os.O_RDWR)
+    signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+    os.tcsetpgrp(fd, int(sys.argv[1]))
+    os.close(fd)
+except Exception:
+    pass' "$current_group" 2>/dev/null || true
+    elif command -v perl >/dev/null 2>&1; then
+        perl -MPOSIX -e '
+            my ($pgrp) = @ARGV;
+            open(my $tty, "+<", "/dev/tty") or exit 0;
+            $SIG{TTOU} = "IGNORE";
+            POSIX::tcsetpgrp($tty, $pgrp);
+        ' "$current_group" 2>/dev/null || true
+    fi
+}
+
 usage() {
     cat <<'EOF'
 Usage:
@@ -360,6 +390,8 @@ fi
 # The GitHub one-liner pipes the bootstrap to bash, so ask on the controlling terminal
 # instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
 if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
+    ensure_foreground_tty
+
     if [[ -z "$ADMIN_EMAIL" || -z "$ADMIN_PASSWORD" ]]; then
         printf '\nAdministrator account setup (type your answer and press Enter):\n' > /dev/tty
     fi
