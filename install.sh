@@ -23,8 +23,16 @@ Run as root:
 The bootstrap downloads the latest GitHub release installer and its SHA-256 checksum,
 verifies the checksum, and then runs the installer. Pass --skip-ssl for HTTP only,
 or --admin-email/--admin-password/--admin-username to control the first administrator.
+Pass --check to download and verify the release asset without running the installer.
 EOF
     exit 0
+fi
+
+CHECK_ONLY=0
+
+if [[ "${1:-}" == '--check' ]]; then
+    CHECK_ONLY=1
+    shift
 fi
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
@@ -63,6 +71,11 @@ curl -fsSL --retry 3 --connect-timeout 20 \
 
 if ! (cd "$WORK_DIR" && sha256sum -c "${INSTALLER_NAME}.sha256"); then
     die 'The downloaded installer did not match its SHA-256 checksum. Nothing was executed.'
+fi
+
+if [[ "$CHECK_ONLY" -eq 1 ]]; then
+    printf '==> Download and SHA-256 verification successful. No installer changes were made.\n'
+    exit 0
 fi
 
 printf '==> Checksum verified. Starting the Ubuntu installer...\n'
