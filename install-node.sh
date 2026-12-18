@@ -25,6 +25,7 @@ ALLOCATION_IP="${ALLOCATION_IP:-}"
 ALLOCATION_PORTS="${ALLOCATION_PORTS:-25565-25600}"
 ALLOCATION_ALIAS=''
 CERT_EMAIL="${CERT_EMAIL:-}"
+CLOUDFLARE_TOKEN="${CLOUDFLARE_DNS_API_TOKEN:-}"
 SKIP_SSL=0
 FORCE_SSL=0
 BEHIND_PROXY=0
@@ -142,6 +143,11 @@ Node defaults and optional settings:
                            Let's Encrypt certificate with Certbot (port 80 must be reachable).
   --skip-ssl, --http       Use HTTP for Wings even with a domain name.
   --email EMAIL            Let's Encrypt contact email for --domain HTTPS. Default: admin@<domain>.
+  --cloudflare-token TOKEN Use a Cloudflare API token with Zone:DNS:Edit permission for
+                           DNS-01 certificate validation instead of Certbot's port-80
+                           standalone challenge. Useful when another service already uses
+                           port 80 on the VPS (or for domains managed by Cloudflare).
+                           Can also be set with CLOUDFLARE_DNS_API_TOKEN.
   --location ID            Existing location ID to place the node in. Default: first location,
                            or create the location below when none exists.
   --location-short NAME    Location short name created when needed. Default: default.
@@ -170,7 +176,8 @@ Node defaults and optional settings:
   -h, --help               Show this help and exit.
 
 Environment variables: PANEL_URL, PANEL_API_KEY, NODE_NAME, NODE_FQDN, NODE_MEMORY,
-NODE_DISK, NODE_LOCATION_ID, ALLOCATION_IP, ALLOCATION_PORTS, CERT_EMAIL, NODE_ID.
+NODE_DISK, NODE_LOCATION_ID, ALLOCATION_IP, ALLOCATION_PORTS, CERT_EMAIL, NODE_ID,
+CLOUDFLARE_DNS_API_TOKEN.
 EOF
 }
 
@@ -199,7 +206,7 @@ while [[ $# -gt 0 ]]; do
     esac
 
     case "$opt" in
-        --panel-url|--url|--api-key|--token|--name|--description|--fqdn|--domain|--scheme|--email|--location|--location-short|--location-long|--memory|--disk|--overallocate-memory|--overallocate-disk|--upload-size|--daemon-port|--sftp-port|--daemon-base|--allocation-ip|--allocations|--ports|--allocation-alias|--node-id)
+        --panel-url|--url|--api-key|--token|--name|--description|--fqdn|--domain|--scheme|--email|--cloudflare-token|--dns-cloudflare-token|--location|--location-short|--location-long|--memory|--disk|--overallocate-memory|--overallocate-disk|--upload-size|--daemon-port|--sftp-port|--daemon-base|--allocation-ip|--allocations|--ports|--allocation-alias|--node-id)
             if [[ "$inline" -eq 0 ]]; then
                 [[ $# -gt 0 ]] || die "Option $opt requires a value."
                 value=$1
@@ -214,6 +221,7 @@ while [[ $# -gt 0 ]]; do
                 --fqdn|--domain) NODE_FQDN=$value; EXPLICIT_FQDN=1 ;;
                 --scheme) NODE_SCHEME=${value,,}; EXPLICIT_SCHEME=1 ;;
                 --email) CERT_EMAIL=$value ;;
+                --cloudflare-token|--dns-cloudflare-token) CLOUDFLARE_TOKEN=$value ;;
                 --location) NODE_LOCATION_ID=$value; EXPLICIT_LOCATION=1 ;;
                 --location-short) LOCATION_SHORT=$value ;;
                 --location-long) LOCATION_LONG=$value ;;
@@ -732,16 +740,50 @@ ufw_is_active() {
 }
 
 if [[ "$NODE_SCHEME" == 'https' ]]; then
-    log "Requesting a Let's Encrypt certificate for $NODE_FQDN..."
-    if ufw_is_active; then
-        ufw allow 80/tcp >/dev/null || true
+    certificate_file="/etc/letsencrypt/live/$NODE_FQDN/fullchain.pem"
+    certificate_key="/etc/letsencrypt/live/$NODE_FQDN/privkey.pem"
+
+    if [[ -s "$certificate_file" && -s "$certificate_key" ]] && openssl x509 -checkend 604800 -noout -in "$certificate_file" >/dev/null 2>&1; then
+        log "Using existing valid Let's Encrypt certificate for $NODE_FQDN."
+    else
+        log "Requesting a Let's Encrypt certificate for $NODE_FQDN..."
+        if ufw_is_active; then
+            ufw allow 80/tcp >/dev/null || true
+        fi
+
+        if [[ -n "$CLOUDFLARE_TOKEN" ]]; then
+            if ! dpkg -s python3-certbot-dns-cloudflare >/dev/null 2>&1; then
+                log 'Installing the Certbot Cloudflare DNS plugin...'
+                apt-get update -y
+                apt-get -y install python3-certbot-dns-cloudflare \
+                    || die "Could not install python3-certbot-dns-cloudflare. Install it and rerun, or stop the service on port 80 and rerun without --cloudflare-token."
+            fi
+
+            cloudflare_creds_dir='/root/.secrets'
+            cloudflare_creds_file="$cloudflare_creds_dir/cloudflare.ini"
+            install -d -m 0700 "$cloudflare_creds_dir"
+            umask 077
+            printf 'dns_cloudflare_api_token = %s\n' "$CLOUDFLARE_TOKEN" > "$cloudflare_creds_file"
+            chmod 600 "$cloudflare_creds_file"
+            umask 022
+
+            certbot certonly --non-interactive --agree-tos --no-eff-email \
+                --email "$CERT_EMAIL" --cert-name "$NODE_FQDN" --domains "$NODE_FQDN" \
+                --dns-cloudflare --dns-cloudflare-credentials "$cloudflare_creds_file" \
+                --dns-cloudflare-propagation-seconds 30 \
+                || die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN using Cloudflare DNS-01. Verify the node domain is in your Cloudflare zone and the API token has Zone:DNS:Edit permission, then rerun."
+        else
+            if port_is_listening 80; then
+                die "TCP port 80 on this VPS is already in use by another service, so Certbot standalone cannot validate HTTP-01 for $NODE_FQDN. Stop the service using port 80 temporarily and rerun, or use Cloudflare DNS-01 instead by adding --cloudflare-token YOUR_CLOUDFLARE_API_TOKEN (Zone:DNS:Edit permission) to the command."
+            fi
+
+            certbot certonly --standalone --non-interactive --agree-tos --no-eff-email \
+                --email "$CERT_EMAIL" --cert-name "$NODE_FQDN" --domains "$NODE_FQDN" \
+                || die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN. Make sure its DNS A/AAAA record points to this server and port 80 is reachable, then rerun (or use --cloudflare-token for DNS-01, or --skip-ssl for HTTP)."
+        fi
     fi
 
-    certbot certonly --standalone --non-interactive --agree-tos --no-eff-email \
-        --email "$CERT_EMAIL" --cert-name "$NODE_FQDN" --domains "$NODE_FQDN" \
-        || die "Could not obtain a Let's Encrypt certificate for $NODE_FQDN. Make sure its DNS A/AAAA record points to this server and port 80 is reachable, then rerun (or use --skip-ssl for HTTP)."
-
-    [[ -f "/etc/letsencrypt/live/$NODE_FQDN/fullchain.pem" && -f "/etc/letsencrypt/live/$NODE_FQDN/privkey.pem" ]] \
+    [[ -f "$certificate_file" && -f "$certificate_key" ]] \
         || die "Certbot finished, but the certificate files for $NODE_FQDN were not found under /etc/letsencrypt/live/$NODE_FQDN."
 fi
 
