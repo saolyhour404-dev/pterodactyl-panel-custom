@@ -45,11 +45,13 @@ jobs:
 
           ## Install on Ubuntu
 
-          Use the one-command bootstrap from the repository README, or download `pterodactyl-installer-ubuntu.sh` from this release and run:
+          Use the no-argument one-command bootstrap from the repository README, or download `pterodactyl-installer-ubuntu.sh` from this release and run:
 
           ```bash
-          sudo bash pterodactyl-installer-ubuntu.sh --domain panel.example.com --email you@example.com
+          sudo bash pterodactyl-installer-ubuntu.sh
           ```
+
+          It automatically installs and configures everything, detects the server's public IPv4 address over HTTP, and prompts in the terminal for the administrator email and password. Add `--panel-url https://panel.example.com --email you@example.com` for a custom domain with automatic HTTPS.
 
           See docs/INSTALL-UBUNTU.md for requirements and options.
           EOF

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Small GitHub-hosted bootstrap for the one-command Ubuntu installer.
-# Run: curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --domain panel.example.com --email you@example.com
+# Run: curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash
+# Optional: append: -s -- --panel-url https://panel.example.com --email you@example.com
 set -Eeuo pipefail
 
 PANEL_REPO="${PTERODACTYL_PANEL_REPO:-saolyhour404-dev/pterodactyl-panel-custom}"
@@ -17,15 +18,23 @@ if [[ "${1:-}" == '-h' || "${1:-}" == '--help' ]]; then
     cat <<'EOF'
 Install this customized Pterodactyl Panel on a fresh Ubuntu server.
 
-Run as root:
-  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
+Run as root (no extra arguments needed):
+  curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install.sh | sudo bash
+
+With no arguments, the installer auto-installs and sets up everything, detects this
+server's public IPv4 address and serves the Panel there over HTTP, then asks in your
+terminal for the root administrator email and password. Leave the password prompt
+blank to auto-generate one.
+
+Optional arguments (append `-s -- ...` to the one-liner) let you choose a hostname and
+automatic Let's Encrypt HTTPS:
+  ... | sudo bash -s -- --panel-url https://panel.example.com --email you@example.com
 
 The bootstrap downloads the latest GitHub release installer and its SHA-256 checksum,
 verifies the checksum, and then runs the installer. HTTPS is requested automatically for
-a hostname; pass --skip-ssl for HTTP only. If --admin-email or --admin-password are
-omitted, the installer asks for them in your terminal; leave the password prompt blank
-to auto-generate one. Pass --non-interactive to skip prompts. Pass --check to download
-and verify the release asset without running the installer.
+a hostname; pass --skip-ssl for HTTP only. Pass --admin-email / --admin-password to skip
+the prompts, or --non-interactive to skip prompts and auto-generate a password. Pass
+--check to download and verify the release asset without running the installer.
 EOF
     exit 0
 fi
@@ -38,7 +47,7 @@ if [[ "${1:-}" == '--check' ]]; then
 fi
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-    die 'Run this bootstrap with sudo so it can start the Ubuntu installer: curl ... | sudo bash -s -- --domain panel.example.com --email you@example.com'
+    die 'Run this bootstrap with sudo so it can start the Ubuntu installer: curl ... | sudo bash'
 fi
 
 command -v curl >/dev/null 2>&1 || die 'curl is required. Install it first: sudo apt-get update && sudo apt-get install -y curl'

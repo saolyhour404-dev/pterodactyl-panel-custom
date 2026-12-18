@@ -39,25 +39,28 @@ trap 'printf "\n\033[1;31mError:\033[0m command failed at line %s: %s\n" "$LINEN
 usage() {
     cat <<'EOF'
 Usage:
-  sudo bash pterodactyl-installer-ubuntu.sh --panel-url https://panel.example.com --email you@example.com
+  sudo bash pterodactyl-installer-ubuntu.sh
+
+With no arguments, the installer automatically installs the Panel and all required
+services, detects this server's public IPv4 address for the Panel URL (HTTP), and
+prompts in the terminal for the root administrator email and password.
 
 Installs this customized Pterodactyl Panel (including its compiled frontend) on a
 fresh Ubuntu server with PHP 8.3, MariaDB, Redis, NGINX, a queue worker, and the
 scheduler. The installer does not install Wings.
 
-Required:
-  --domain HOST            Public hostname for the Panel, e.g. panel.example.com.
-                           Point its DNS A/AAAA record at this server before running.
-                           Alternatively pass --panel-url.
-
 Options:
+  --domain HOST            Optional public hostname for the Panel, e.g. panel.example.com.
+                           Point its DNS A/AAAA record at this server before running.
+                           Alternatively pass --panel-url. When both are omitted, the
+                           server's public IPv4 is detected and HTTPS is skipped.
   --panel-url URL, --url URL
-                           Panel URL or hostname, e.g. https://panel.example.com.
+                           Optional Panel URL or hostname, e.g. https://panel.example.com.
                            HTTPS is requested automatically for a hostname; use
                            http:// or --skip-ssl for HTTP. Must not contain a port,
                            path, or query; use --domain for a bare hostname.
-  --email EMAIL            Contact email for Let's Encrypt. HTTPS with Certbot is
-                           enabled automatically for a hostname.
+  --email EMAIL            Optional contact email for Let's Encrypt. HTTPS with Certbot
+                           is enabled automatically for a hostname.
   --skip-ssl               Do not request an HTTPS certificate. The Panel stays on HTTP.
   --admin-email EMAIL      Initial root administrator email. Prompted for in an
                            interactive terminal when omitted. Defaults to --email,
@@ -69,6 +72,7 @@ Options:
                            the prompt blank to generate a strong password.
   --non-interactive        Do not prompt for the administrator email or password.
                            Use the documented defaults and auto-generate a password.
+                           With an auto-detected IP, --admin-email is required.
   --admin-username NAME    Initial root administrator username. Default: admin.
   --db-name NAME           Database name. Default: panel.
   --db-user USER           Database username. Default: pterodactyl.
@@ -145,10 +149,58 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Validate options before touching the system.
+# When no Panel URL or domain is provided, use this server's public IPv4 address over HTTP.
+AUTO_DETECTED_PANEL_IP=0
+
+detect_public_ipv4() {
+    local candidate=''
+
+    if command -v curl >/dev/null 2>&1; then
+        local url
+        for url in https://api.ipify.org https://ifconfig.me/ip https://icanhazip.com; do
+            candidate=$(curl -4 -fsS --connect-timeout 5 --max-time 10 "$url" 2>/dev/null | tr -d '[:space:]' || true)
+
+            if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    fi
+
+    if command -v ip >/dev/null 2>&1; then
+        candidate=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}' || true)
+
+        if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+
+    if command -v hostname >/dev/null 2>&1; then
+        candidate=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+
+        if [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
 if [[ -z "$DOMAIN" && -z "$PANEL_URL_INPUT" ]]; then
-    die "--domain or --panel-url is required. Example: --panel-url https://panel.example.com"
+    detected_ip=$(detect_public_ipv4 || true)
+
+    if [[ -z "$detected_ip" ]]; then
+        die "Could not detect this server's public IPv4 address automatically. Pass --panel-url https://panel.example.com or --panel-url http://<server-ip> and try again."
+    fi
+
+    DOMAIN=$detected_ip
+    SKIP_SSL=1
+    AUTO_DETECTED_PANEL_IP=1
 fi
+
+# Validate options before touching the system.
 
 if [[ -n "$PANEL_URL_INPUT" ]]; then
     panel_url=$PANEL_URL_INPUT
@@ -268,6 +320,10 @@ fi
 # The GitHub one-liner pipes the bootstrap to bash, so ask on the controlling terminal
 # instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
 if [[ "$NONINTERACTIVE" -eq 0 && -r /dev/tty && -w /dev/tty ]]; then
+    if [[ -z "$ADMIN_EMAIL" || -z "$ADMIN_PASSWORD" ]]; then
+        printf '\nAdministrator account setup:\n' > /dev/tty
+    fi
+
     if [[ -z "$ADMIN_EMAIL" ]]; then
         while true; do
             admin_email_answer=''
@@ -330,7 +386,7 @@ if [[ -z "$ADMIN_EMAIL" ]]; then
     if [[ -n "$ADMIN_EMAIL_DEFAULT" ]]; then
         ADMIN_EMAIL=$ADMIN_EMAIL_DEFAULT
     else
-        die "--admin-email is required when --domain is an IP address or localhost and --email is not supplied."
+        die "--admin-email is required when running non-interactively for an IP address or localhost (no terminal prompt was available)."
     fi
 fi
 
@@ -397,6 +453,10 @@ HTTPS_LABEL='disabled (HTTP)'
 
 if [[ "$WANT_SSL" -eq 1 ]]; then
     HTTPS_LABEL="automatic Let's Encrypt certificate"
+fi
+
+if [[ "$AUTO_DETECTED_PANEL_IP" -eq 1 ]]; then
+    log "No --panel-url provided; using auto-detected public IPv4 address http://$DOMAIN (HTTP only)."
 fi
 
 log "Installing the customized Pterodactyl Panel on Ubuntu ${VERSION_ID}."
