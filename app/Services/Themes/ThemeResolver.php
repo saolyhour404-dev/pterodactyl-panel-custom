@@ -58,6 +58,11 @@ class ThemeResolver
         $preference = $request->cookie(self::SCHEME_COOKIE);
         $styled = array_find(array_reverse($chain), fn (ExtensionManifest $theme): bool => $theme->theme?->stylesheet !== null);
         $stylesheet = $styled?->theme?->stylesheet;
+        $stylesheetUrl = match (true) {
+            $styled === null || $stylesheet === null => null,
+            $this->themes->isBuiltin($styled->id) => sprintf('/themes/%s/theme.css?v=%s', $styled->id, rawurlencode($styled->version)),
+            default => $this->assets->assetUrl($styled, Str::after($stylesheet, 'dist/')),
+        };
         [$settings, $tokens, $attributes] = $this->settings($chain);
 
         return new ThemeDocument(
@@ -76,7 +81,7 @@ class ThemeResolver
             systemScheme: $preference === 'system' && count($schemes) > 1,
             safeMode: $safeMode,
             preview: $preview !== null && $id === $preview,
-            stylesheet: $styled === null || $stylesheet === null ? null : $this->assets->assetUrl($styled, Str::after($stylesheet, 'dist/')),
+            stylesheet: $stylesheetUrl,
         );
     }
 

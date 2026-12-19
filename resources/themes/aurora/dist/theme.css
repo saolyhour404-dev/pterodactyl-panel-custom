@@ -1,0 +1,156 @@
+/*
+ * Aurora - a luminous theme with soft gradients and a dark-first palette.
+ * Plain CSS loaded after the panel stylesheet: tokens and a few data-ui/details tweaks.
+ */
+:root {
+    --radius: 0.875rem;
+    --aurora-accent: #8b5cf6;
+    --layout-content-width: 78rem;
+    --layout-sidebar-width: 16.5rem;
+    --font-sans: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --font-header: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --glass: color-mix(in oklab, var(--card) 68%, transparent);
+    --glass-border: color-mix(in oklab, var(--foreground) 14%, transparent);
+    --primary: var(--aurora-accent);
+    --primary-foreground: oklch(0.99 0.005 285);
+    --ring: color-mix(in oklab, var(--aurora-accent) 62%, transparent);
+    --selection: color-mix(in oklab, var(--aurora-accent) 32%, transparent);
+}
+
+.dark {
+    --background: oklch(0.155 0.025 285);
+    --foreground: oklch(0.95 0.012 285);
+    --card: oklch(0.205 0.032 285);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.235 0.036 285);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.265 0.032 285);
+    --secondary-foreground: oklch(0.92 0.01 285);
+    --muted: oklch(0.245 0.028 285);
+    --muted-foreground: oklch(0.71 0.022 282);
+    --primary: var(--aurora-accent);
+    --primary-foreground: oklch(0.99 0.005 285);
+    --accent: color-mix(in oklab, var(--aurora-accent) 24%, oklch(0.24 0.03 285));
+    --accent-foreground: color-mix(in oklab, var(--aurora-accent) 55%, white);
+    --border: oklch(0.31 0.032 285);
+    --input: oklch(0.225 0.028 285);
+    --input-border: oklch(0.345 0.034 285);
+    --ring: color-mix(in oklab, var(--aurora-accent) 70%, white);
+    --chart-1: var(--aurora-accent);
+    --chart-2: oklch(0.78 0.14 210);
+    --chart-3: oklch(0.78 0.15 330);
+    --chart-4: oklch(0.78 0.14 160);
+    --chart-5: oklch(0.82 0.13 85);
+    --state-foreground: oklch(0.18 0.03 285);
+    --sidebar: color-mix(in oklab, oklch(0.135 0.025 285) 84%, transparent);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--aurora-accent);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--aurora-accent) 24%, transparent);
+    --sidebar-accent-foreground: oklch(0.95 0.02 285);
+    --sidebar-border: color-mix(in oklab, var(--foreground) 10%, transparent);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.12 0.02 285);
+    --terminal-foreground: oklch(0.92 0.01 285);
+    --terminal-cursor: color-mix(in oklab, var(--aurora-accent) 70%, white);
+    --terminal-selection: color-mix(in oklab, var(--aurora-accent) 35%, transparent);
+}
+
+.light {
+    --background: oklch(0.975 0.012 285);
+    --foreground: oklch(0.24 0.03 282);
+    --card: oklch(0.998 0.004 285);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.995 0.008 285);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.94 0.018 285);
+    --secondary-foreground: oklch(0.31 0.03 282);
+    --muted: oklch(0.945 0.014 285);
+    --muted-foreground: oklch(0.52 0.025 282);
+    --primary: var(--aurora-accent);
+    --primary-foreground: oklch(0.99 0.003 285);
+    --accent: color-mix(in oklab, var(--aurora-accent) 13%, white);
+    --accent-foreground: color-mix(in oklab, var(--aurora-accent) 72%, black);
+    --border: oklch(0.9 0.018 285);
+    --input: oklch(1 0 0);
+    --input-border: oklch(0.865 0.02 285);
+    --ring: color-mix(in oklab, var(--aurora-accent) 58%, transparent);
+    --chart-1: var(--aurora-accent);
+    --chart-2: oklch(0.62 0.13 210);
+    --chart-3: oklch(0.6 0.16 330);
+    --chart-4: oklch(0.6 0.13 160);
+    --chart-5: oklch(0.72 0.13 75);
+    --sidebar: oklch(0.985 0.012 285);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--aurora-accent);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--aurora-accent) 12%, white);
+    --sidebar-accent-foreground: color-mix(in oklab, var(--aurora-accent) 72%, black);
+    --sidebar-border: oklch(0.9 0.018 285);
+    --sidebar-ring: var(--ring);
+}
+
+body {
+    background:
+        radial-gradient(
+            60rem 40rem at 8% -12%,
+            color-mix(in oklab, var(--aurora-accent) 20%, transparent),
+            transparent 72%
+        ),
+        radial-gradient(46rem 30rem at 108% 0%, color-mix(in oklab, oklch(0.65 0.16 210) 15%, transparent), transparent 70%),
+        var(--background);
+    background-attachment: fixed;
+}
+
+.dark body {
+    background:
+        radial-gradient(
+            60rem 40rem at 8% -12%,
+            color-mix(in oklab, var(--aurora-accent) 28%, transparent),
+            transparent 72%
+        ),
+        radial-gradient(46rem 30rem at 108% 0%, color-mix(in oklab, oklch(0.62 0.17 210) 18%, transparent), transparent 70%),
+        var(--background);
+    background-attachment: fixed;
+}
+
+[data-aurora-compact='true'] {
+    --spacing: 0.21rem;
+}
+
+/* Frosted surfaces while the surface setting is "Glass". */
+[data-aurora-surface='glass'] [data-ui='card'][data-part='root'],
+[data-aurora-surface='glass'] [data-ui='list-row'][data-part='root'],
+[data-aurora-surface='glass'] [data-ui='stat'][data-part='root'],
+[data-aurora-surface='glass'] [data-ui='chart-card'][data-part='root'],
+[data-aurora-surface='glass'] [data-ui='table'][data-part='root'],
+[data-aurora-surface='glass'] [data-ui='dialog'][data-part='root'],
+[data-aurora-surface='glass'] [data-ui='empty'][data-part='root'] {
+    background-color: var(--glass);
+    border-color: var(--glass-border);
+    backdrop-filter: blur(16px) saturate(1.35);
+}
+
+/* A luminous gradient on filled primary buttons. */
+[data-ui='button'][data-part='root'][data-color='primary']:not([data-secondary='true']) {
+    background-image: linear-gradient(
+        135deg,
+        var(--aurora-accent),
+        color-mix(in oklab, var(--aurora-accent) 55%, oklch(0.68 0.2 335))
+    );
+    border-color: transparent;
+    box-shadow: 0 8px 22px -12px color-mix(in oklab, var(--aurora-accent) 75%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    [data-aurora-surface='glass'] [data-ui='card'][data-part='root'],
+    [data-aurora-surface='glass'] [data-ui='list-row'][data-part='root'],
+    [data-aurora-surface='glass'] [data-ui='stat'][data-part='root'],
+    [data-aurora-surface='glass'] [data-ui='chart-card'][data-part='root'],
+    [data-aurora-surface='glass'] [data-ui='table'][data-part='root'],
+    [data-aurora-surface='glass'] [data-ui='dialog'][data-part='root'],
+    [data-aurora-surface='glass'] [data-ui='empty'][data-part='root'] {
+        background-color: var(--card);
+        backdrop-filter: none;
+    }
+}

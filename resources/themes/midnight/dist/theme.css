@@ -1,0 +1,112 @@
+/*
+ * Midnight - an OLED-inspired dark theme with electric cyan accents and neon glow.
+ */
+:root {
+    --radius: 0.75rem;
+    --midnight-accent: #22d3ee;
+    --layout-content-width: 78rem;
+    --font-sans: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --font-header: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --primary: var(--midnight-accent);
+    --primary-foreground: oklch(0.14 0.02 230);
+    --ring: color-mix(in oklab, var(--midnight-accent) 60%, transparent);
+    --selection: color-mix(in oklab, var(--midnight-accent) 30%, transparent);
+}
+
+.dark {
+    --background: oklch(0.09 0.012 255);
+    --foreground: oklch(0.95 0.01 230);
+    --card: oklch(0.13 0.016 255);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.16 0.02 255);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.18 0.018 255);
+    --secondary-foreground: oklch(0.9 0.01 230);
+    --muted: oklch(0.16 0.015 255);
+    --muted-foreground: oklch(0.68 0.02 240);
+    --primary: var(--midnight-accent);
+    --primary-foreground: oklch(0.12 0.02 230);
+    --accent: color-mix(in oklab, var(--midnight-accent) 16%, oklch(0.16 0.018 255));
+    --accent-foreground: color-mix(in oklab, var(--midnight-accent) 60%, white);
+    --border: oklch(0.24 0.02 255);
+    --input: oklch(0.15 0.018 255);
+    --input-border: oklch(0.28 0.022 255);
+    --ring: color-mix(in oklab, var(--midnight-accent) 65%, transparent);
+    --chart-1: var(--midnight-accent);
+    --chart-2: oklch(0.7 0.18 200);
+    --chart-3: oklch(0.68 0.2 300);
+    --chart-4: oklch(0.75 0.16 140);
+    --chart-5: oklch(0.8 0.14 80);
+    --state-foreground: oklch(0.12 0.02 230);
+    --sidebar: oklch(0.1 0.014 255);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--midnight-accent);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--midnight-accent) 16%, transparent);
+    --sidebar-accent-foreground: oklch(0.93 0.02 230);
+    --sidebar-border: oklch(0.22 0.018 255);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.08 0.01 250);
+    --terminal-foreground: oklch(0.92 0.01 220);
+    --terminal-cursor: var(--midnight-accent);
+    --terminal-selection: color-mix(in oklab, var(--midnight-accent) 28%, transparent);
+}
+
+.light {
+    --background: oklch(0.975 0.008 240);
+    --foreground: oklch(0.2 0.025 250);
+    --card: oklch(0.998 0.003 240);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.995 0.005 240);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.945 0.012 240);
+    --secondary-foreground: oklch(0.28 0.025 250);
+    --muted: oklch(0.95 0.01 240);
+    --muted-foreground: oklch(0.5 0.025 245);
+    --primary: color-mix(in oklab, var(--midnight-accent) 82%, black);
+    --primary-foreground: oklch(0.99 0 0);
+    --accent: color-mix(in oklab, var(--midnight-accent) 12%, white);
+    --accent-foreground: color-mix(in oklab, var(--midnight-accent) 65%, black);
+    --border: oklch(0.9 0.015 240);
+    --input: oklch(1 0 0);
+    --input-border: oklch(0.87 0.018 240);
+    --ring: color-mix(in oklab, var(--midnight-accent) 55%, transparent);
+    --chart-1: var(--midnight-accent);
+    --chart-2: oklch(0.6 0.15 200);
+    --chart-3: oklch(0.58 0.16 300);
+    --chart-4: oklch(0.62 0.14 140);
+    --chart-5: oklch(0.7 0.14 75);
+    --sidebar: oklch(0.985 0.008 240);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--midnight-accent) 10%, white);
+    --sidebar-accent-foreground: color-mix(in oklab, var(--midnight-accent) 65%, black);
+    --sidebar-border: oklch(0.9 0.015 240);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.16 0.02 250);
+    --terminal-foreground: oklch(0.92 0.01 220);
+}
+
+[data-midnight-glow='true'] body {
+    background:
+        radial-gradient(52rem 36rem at 10% -12%, color-mix(in oklab, var(--midnight-accent) 16%, transparent), transparent 72%),
+        radial-gradient(40rem 28rem at 105% 0%, color-mix(in oklab, oklch(0.62 0.2 300) 12%, transparent), transparent 70%),
+        var(--background);
+    background-attachment: fixed;
+}
+
+.dark[data-midnight-glow='true'] body {
+    background:
+        radial-gradient(52rem 36rem at 10% -12%, color-mix(in oklab, var(--midnight-accent) 24%, transparent), transparent 72%),
+        radial-gradient(40rem 28rem at 105% 0%, color-mix(in oklab, oklch(0.62 0.2 300) 16%, transparent), transparent 70%),
+        var(--background);
+    background-attachment: fixed;
+}
+
+[data-midnight-glow='true'] [data-ui='button'][data-part='root'][data-color='primary']:not([data-secondary='true']) {
+    border-color: color-mix(in oklab, var(--midnight-accent) 65%, white);
+    box-shadow:
+        0 0 0 1px color-mix(in oklab, var(--midnight-accent) 35%, transparent),
+        0 10px 28px -10px color-mix(in oklab, var(--midnight-accent) 70%, transparent);
+}

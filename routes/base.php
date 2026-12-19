@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Pterodactyl\Http\Controllers\Base\ExtensionFileController;
 use Pterodactyl\Http\Controllers\Base\IndexController;
 use Pterodactyl\Http\Controllers\Base\LocaleController;
+use Pterodactyl\Http\Controllers\Base\ThemeStylesheetController;
 use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication;
 use Pterodactyl\Services\Extensions\ExtensionSettingFiles;
 
@@ -25,6 +26,12 @@ Route::get('/'.ExtensionSettingFiles::ROUTE_PREFIX.'/{extension}/{file}', Extens
     ->where('extension', '[a-z][a-z0-9-]{0,47}')
     ->where('file', '[a-f0-9]{40}\.[a-z0-9]{2,5}')
     ->name('extensions.files');
+
+// Built-in theme stylesheets are public resources like the panel's own assets.
+Route::get('/themes/{theme}/theme.css', ThemeStylesheetController::class)
+    ->withoutMiddleware(['web', 'auth.session', RequireTwoFactorAuthentication::class])
+    ->where('theme', '[a-z][a-z0-9-]{0,47}')
+    ->name('themes.stylesheet');
 
 // The SPA catch-all is a fallback so that routes registered after it - an extension's
 // /extensions/<id> and claimed root path routes - are matched first.

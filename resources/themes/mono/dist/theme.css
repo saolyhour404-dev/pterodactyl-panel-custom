@@ -1,0 +1,118 @@
+/*
+ * Mono - a high-contrast monochrome theme with sharp geometry and clear rules.
+ */
+:root {
+    --radius: 0rem;
+    --mono-accent: #111827;
+    --layout-content-width: 76rem;
+    --font-sans: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --font-header: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --primary: var(--mono-accent);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: color-mix(in oklab, var(--mono-accent) 45%, transparent);
+    --selection: color-mix(in oklab, var(--mono-accent) 22%, transparent);
+}
+
+.light {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.12 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: var(--foreground);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.96 0 0);
+    --secondary-foreground: oklch(0.18 0 0);
+    --muted: oklch(0.96 0 0);
+    --muted-foreground: oklch(0.45 0 0);
+    --primary: var(--mono-accent);
+    --primary-foreground: oklch(0.99 0 0);
+    --accent: oklch(0.94 0 0);
+    --accent-foreground: oklch(0.16 0 0);
+    --border: oklch(0.84 0 0);
+    --input: oklch(1 0 0);
+    --input-border: oklch(0.72 0 0);
+    --ring: color-mix(in oklab, var(--mono-accent) 42%, transparent);
+    --chart-1: oklch(0.16 0 0);
+    --chart-2: oklch(0.38 0 0);
+    --chart-3: oklch(0.56 0 0);
+    --chart-4: oklch(0.72 0 0);
+    --chart-5: oklch(0.86 0 0);
+    --sidebar: oklch(0.975 0 0);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: oklch(0.92 0 0);
+    --sidebar-accent-foreground: oklch(0.14 0 0);
+    --sidebar-border: oklch(0.78 0 0);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.1 0 0);
+    --terminal-foreground: oklch(0.96 0 0);
+}
+
+.dark {
+    --background: oklch(0.07 0 0);
+    --foreground: oklch(0.96 0 0);
+    --card: oklch(0.12 0 0);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.15 0 0);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.19 0 0);
+    --secondary-foreground: oklch(0.92 0 0);
+    --muted: oklch(0.17 0 0);
+    --muted-foreground: oklch(0.7 0 0);
+    --primary: color-mix(in oklab, var(--mono-accent) 22%, white);
+    --primary-foreground: oklch(0.11 0 0);
+    --accent: oklch(0.22 0 0);
+    --accent-foreground: oklch(0.95 0 0);
+    --border: oklch(0.34 0 0);
+    --input: oklch(0.14 0 0);
+    --input-border: oklch(0.4 0 0);
+    --ring: color-mix(in oklab, var(--mono-accent) 30%, white);
+    --chart-1: oklch(0.95 0 0);
+    --chart-2: oklch(0.78 0 0);
+    --chart-3: oklch(0.6 0 0);
+    --chart-4: oklch(0.44 0 0);
+    --chart-5: oklch(0.3 0 0);
+    --state-foreground: oklch(0.12 0 0);
+    --sidebar: oklch(0.09 0 0);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: oklch(0.22 0 0);
+    --sidebar-accent-foreground: oklch(0.96 0 0);
+    --sidebar-border: oklch(0.34 0 0);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.04 0 0);
+    --terminal-foreground: oklch(0.96 0 0);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-header {
+    letter-spacing: -0.03em;
+}
+
+[data-mono-rules='true'] [data-ui='card'][data-part='root'],
+[data-mono-rules='true'] [data-ui='list-row'][data-part='root'],
+[data-mono-rules='true'] [data-ui='stat'][data-part='root'],
+[data-mono-rules='true'] [data-ui='chart-card'][data-part='root'],
+[data-mono-rules='true'] [data-ui='table'][data-part='root'],
+[data-mono-rules='true'] [data-ui='dialog'][data-part='root'],
+[data-mono-rules='true'] [data-ui='dropdown-menu'][data-part='root'],
+[data-mono-rules='true'] [data-ui='select'][data-part='popup'] {
+    border-color: var(--foreground);
+    border-width: 1.5px;
+    box-shadow: none;
+}
+
+[data-mono-rules='true'] [data-ui='button'][data-part='root'],
+[data-mono-rules='true'] [data-ui='input'][data-part='root'],
+[data-mono-rules='true'] [data-ui='textarea'][data-part='root'],
+[data-mono-rules='true'] [data-ui='select'][data-part='root'] {
+    border-color: var(--foreground);
+    box-shadow: none;
+}

@@ -32,7 +32,11 @@ function MetricsContent({ state }: { state: ServerCardState }) {
     return (
         <dl className='flex flex-col gap-0.5 text-sm leading-6 text-terminal-foreground/90'>
             {metrics.map(({ label, metric, value }) => (
-                <div key={label} className='flex flex-wrap items-baseline gap-x-1.5'>
+                <div
+                    key={label}
+                    data-card-metric={label.toLowerCase()}
+                    className='flex flex-wrap items-baseline gap-x-1.5'
+                >
                     <dt className='font-semibold text-terminal-foreground'>{label}:</dt>
                     <dd className='tabular-nums'>
                         {value} / {limitText(label, metric.limit)}
@@ -45,7 +49,7 @@ function MetricsContent({ state }: { state: ServerCardState }) {
 
 export default function ServerCardMetrics({ model, className }: ViewProps<'dashboard.serverCard.metrics'>) {
     return (
-        <div className={cn('min-w-0 text-terminal-foreground', className)}>
+        <div data-card-part='metrics' className={cn('min-w-0 text-terminal-foreground', className)}>
             <MetricsContent state={model.state} />
         </div>
     );

@@ -22,6 +22,7 @@ beforeEach(function (): void {
     config([
         'extensions.enabled' => true,
         'extensions.directory' => $this->baseDirectory.'/extensions',
+        'extensions.builtin_themes_directory' => $this->baseDirectory.'/builtin-themes',
         'extensions.assets_directory' => $this->baseDirectory.'/assets',
     ]);
 });

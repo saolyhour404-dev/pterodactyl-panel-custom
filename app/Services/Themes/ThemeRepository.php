@@ -32,12 +32,30 @@ class ThemeRepository
     public function __construct(
         private readonly ExtensionRepository $extensions,
         private readonly ExtensionManifestValidator $validator,
+        private readonly BuiltinThemes $builtinThemes,
     ) {}
+
+    /** @return Collection<string, ExtensionManifest> */
+    public function builtin(): Collection
+    {
+        return $this->builtinThemes->all();
+    }
+
+    /**
+     * Whether the id is one of the themes shipped with the panel. An installed extension that
+     * uses the same id shadows it, just as it replaces it in installed().
+     */
+    public function isBuiltin(string $id): bool
+    {
+        return $this->builtinThemes->has($id) && ! $this->extensions->discovered()->has($id);
+    }
 
     /** @return Collection<string, ExtensionManifest> */
     public function installed(): Collection
     {
-        return $this->extensions->discovered()->filter(fn (ExtensionManifest $manifest): bool => $manifest->isTheme());
+        return $this->builtin()->merge(
+            $this->extensions->discovered()->filter(fn (ExtensionManifest $manifest): bool => $manifest->isTheme())
+        );
     }
 
     public function active(): string
@@ -68,15 +86,19 @@ class ThemeRepository
     {
         $chain = [];
         $child = null;
-        throw_if($id !== self::CLASSIC && ! config('extensions.enabled'), InvalidExtensionException::class, 'Extensions are turned off on this panel.');
+        throw_if($id !== self::CLASSIC && ! $this->isBuiltin($id) && ! config('extensions.enabled'), InvalidExtensionException::class, 'Extensions are turned off on this panel.');
         while ($id !== self::CLASSIC) {
             throw_if(isset($chain[$id]), InvalidExtensionException::class, sprintf('Theme "%s" extends itself through "%s".', $id, $child));
 
-            $manifest = $this->extensions->discovered()->get($id);
+            $builtin = $this->isBuiltin($id);
+            $manifest = $this->installed()->get($id);
             throw_unless($manifest?->isTheme(), InvalidExtensionException::class, $child === null
                 ? sprintf('"%s" is not an installed theme.', $id)
                 : sprintf('Theme "%s" extends "%s", which is not an installed theme.', $child, $id));
-            throw_unless($this->extensions->enabled()->has($id), InvalidExtensionException::class, sprintf('Theme "%s" is not enabled or failed to load.', $id));
+            if (! $builtin) {
+                throw_if(! config('extensions.enabled'), InvalidExtensionException::class, 'Extensions are turned off on this panel.');
+                throw_unless($this->extensions->enabled()->has($id), InvalidExtensionException::class, sprintf('Theme "%s" is not enabled or failed to load.', $id));
+            }
 
             $chain[$id] = $manifest;
             $child = $id;
@@ -100,7 +122,7 @@ class ThemeRepository
         $id = $theme->theme->extends ?? self::CLASSIC;
         while ($id !== self::CLASSIC && ! isset($seen[$id])) {
             $seen[$id] = true;
-            $parent = $this->extensions->discovered()->get($id);
+            $parent = $this->extensions->discovered()->get($id) ?? $this->builtin()->get($id);
             if (! $parent instanceof ExtensionManifest && is_dir($theme->path('node_modules', $id))) {
                 try {
                     $parent = $this->validator->fromDirectory($theme->path('node_modules', $id));

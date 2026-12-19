@@ -7,9 +7,12 @@ namespace Pterodactyl\Services\Extensions;
 use Composer\Semver\Semver;
 use Illuminate\Support\Collection;
 use Pterodactyl\Exceptions\Extensions\InvalidExtensionException;
+use Pterodactyl\Services\Themes\BuiltinThemes;
 
 final class ExtensionCompatibility
 {
+    public function __construct(private readonly BuiltinThemes $builtinThemes) {}
+
     /**
      * @param  Collection<string, ExtensionManifest>  $enabled
      * @return array{manifests: Collection<string, ExtensionManifest>, errors: array<string, string>}
@@ -168,7 +171,7 @@ final class ExtensionCompatibility
 
         $parent = $manifest->theme?->extends;
         foreach ($manifest->dependencies() as $id => $constraint) {
-            $dependency = $enabled->get($id);
+            $dependency = $enabled->get($id) ?? $this->builtinThemes->get($id);
             if ($id === $parent && ! $dependency?->isTheme()) {
                 return sprintf('Theme "%s" extends "%s", which is not an enabled theme.', $manifest->id, $id);
             }

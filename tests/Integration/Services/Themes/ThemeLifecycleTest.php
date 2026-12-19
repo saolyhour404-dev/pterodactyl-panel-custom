@@ -25,6 +25,7 @@ beforeEach(function (): void {
     config([
         'extensions.enabled' => true,
         'extensions.directory' => $this->baseDirectory.'/installed',
+        'extensions.builtin_themes_directory' => $this->baseDirectory.'/builtin-themes',
         'extensions.assets_directory' => $this->baseDirectory.'/assets',
     ]);
     File::ensureDirectoryExists($this->baseDirectory.'/installed');

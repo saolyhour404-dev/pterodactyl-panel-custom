@@ -1,0 +1,111 @@
+{
+    "$schema": "../../../packages/sdk/manifest.schema.json",
+    "id": "midnight",
+    "type": "theme",
+    "name": "Midnight",
+    "version": "1.0.0",
+    "description": "An OLED-inspired dark theme with electric cyan accents and neon glow.",
+    "author": "Pterodactyl community",
+    "icon": "palette",
+    "requires": { "panel": "^2.0.0-dev", "sdk": ">=2.0.0 <3.0" },
+    "theme": {
+        "extends": "classic",
+        "stylesheet": "dist/theme.css",
+        "schemes": ["dark", "light"],
+        "settings": {
+            "accent": {
+                "type": "color",
+                "label": "Accent",
+                "help": "Colour of buttons, links and highlights.",
+                "tab": "Theme",
+                "default": "#22d3ee",
+                "token": "--midnight-accent"
+            },
+            "glow": {
+                "type": "toggle",
+                "label": "Neon glow",
+                "help": "Soft cyan glow around primary buttons and backgrounds.",
+                "tab": "Theme",
+                "default": true,
+                "attribute": "data-midnight-glow"
+            },
+            "radius": {
+                "type": "number",
+                "label": "Corner radius",
+                "tab": "Theme",
+                "default": 0.75,
+                "min": 0,
+                "max": 1.5,
+                "step": 0.125,
+                "unit": "rem",
+                "token": "--radius"
+            },
+            "card_layout": {
+                "type": "select",
+                "label": "Card layout",
+                "help": "Showcase keeps the tall banner cards; Compact tightens spacing.",
+                "tab": "Game cards",
+                "options": { "showcase": "Showcase", "compact": "Compact" },
+                "default": "showcase",
+                "attribute": "data-card-layout"
+            },
+            "card_surface": {
+                "type": "select",
+                "label": "Card surface",
+                "help": "Colour and material of each server card on the dashboard.",
+                "tab": "Game cards",
+                "options": {
+                    "theme": "Theme",
+                    "glass": "Glass",
+                    "gradient": "Gradient",
+                    "outline": "Outline",
+                    "terminal": "Terminal"
+                },
+                "default": "terminal",
+                "attribute": "data-card-surface"
+            },
+            "card_banner": {
+                "type": "toggle",
+                "label": "Show card banners",
+                "help": "The gradient or image backdrop behind each server card.",
+                "tab": "Game cards",
+                "default": true,
+                "attribute": "data-card-banner"
+            },
+            "card_details": {
+                "type": "select",
+                "label": "Card details",
+                "help": "Which details each card shows beneath its title.",
+                "tab": "Game cards",
+                "options": {
+                    "all": "All details",
+                    "essentials": "Essentials",
+                    "metrics": "Metrics focus",
+                    "minimal": "Minimal"
+                },
+                "default": "all",
+                "attribute": "data-card-details"
+            },
+            "card_radius": {
+                "type": "number",
+                "label": "Card corner radius",
+                "help": "Roundness of the server cards.",
+                "tab": "Game cards",
+                "default": 0.75,
+                "min": 0,
+                "max": 2,
+                "step": 0.25,
+                "unit": "rem",
+                "token": "--card-radius"
+            },
+            "dashboard_summary": {
+                "type": "toggle",
+                "label": "Show dashboard summary",
+                "help": "The server, running and offline totals above the cards.",
+                "tab": "Game cards",
+                "default": true,
+                "attribute": "data-dashboard-summary"
+            }
+        }
+    }
+}

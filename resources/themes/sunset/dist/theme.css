@@ -1,0 +1,105 @@
+/*
+ * Sunset - a warm dusk theme with sunset gradients and radiant orange accents.
+ */
+:root {
+    --radius: 1rem;
+    --sunset-accent: #fb923c;
+    --layout-content-width: 78rem;
+    --font-sans: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --font-header: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --primary: var(--sunset-accent);
+    --primary-foreground: oklch(0.2 0.035 35);
+    --ring: color-mix(in oklab, var(--sunset-accent) 55%, transparent);
+    --selection: color-mix(in oklab, var(--sunset-accent) 30%, transparent);
+}
+
+.dark {
+    --background: oklch(0.17 0.028 24);
+    --foreground: oklch(0.95 0.015 70);
+    --card: oklch(0.22 0.032 24);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.26 0.036 24);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.28 0.032 26);
+    --secondary-foreground: oklch(0.92 0.015 70);
+    --muted: oklch(0.26 0.028 24);
+    --muted-foreground: oklch(0.72 0.025 55);
+    --primary: var(--sunset-accent);
+    --primary-foreground: oklch(0.2 0.035 35);
+    --accent: color-mix(in oklab, var(--sunset-accent) 20%, oklch(0.26 0.032 24));
+    --accent-foreground: color-mix(in oklab, var(--sunset-accent) 55%, white);
+    --border: oklch(0.34 0.03 26);
+    --input: oklch(0.24 0.028 24);
+    --input-border: oklch(0.37 0.034 26);
+    --ring: color-mix(in oklab, var(--sunset-accent) 65%, white);
+    --chart-1: var(--sunset-accent);
+    --chart-2: oklch(0.78 0.15 330);
+    --chart-3: oklch(0.8 0.14 85);
+    --chart-4: oklch(0.76 0.15 35);
+    --chart-5: oklch(0.74 0.12 285);
+    --state-foreground: oklch(0.2 0.03 30);
+    --sidebar: oklch(0.19 0.028 24);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--sunset-accent);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--sunset-accent) 18%, transparent);
+    --sidebar-accent-foreground: oklch(0.94 0.02 70);
+    --sidebar-border: oklch(0.32 0.03 26);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.15 0.025 24);
+    --terminal-foreground: oklch(0.94 0.015 75);
+    --terminal-cursor: var(--sunset-accent);
+}
+
+.light {
+    --background: oklch(0.985 0.012 70);
+    --foreground: oklch(0.26 0.03 35);
+    --card: oklch(0.998 0.005 75);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.995 0.008 75);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.955 0.018 70);
+    --secondary-foreground: oklch(0.32 0.03 35);
+    --muted: oklch(0.96 0.015 70);
+    --muted-foreground: oklch(0.53 0.03 45);
+    --primary: color-mix(in oklab, var(--sunset-accent) 88%, black);
+    --primary-foreground: oklch(0.99 0.005 70);
+    --accent: color-mix(in oklab, var(--sunset-accent) 14%, white);
+    --accent-foreground: color-mix(in oklab, var(--sunset-accent) 64%, black);
+    --border: oklch(0.91 0.02 65);
+    --input: oklch(1 0 0);
+    --input-border: oklch(0.88 0.022 65);
+    --ring: color-mix(in oklab, var(--sunset-accent) 55%, transparent);
+    --chart-1: var(--sunset-accent);
+    --chart-2: oklch(0.62 0.15 330);
+    --chart-3: oklch(0.7 0.14 75);
+    --chart-4: oklch(0.62 0.15 35);
+    --chart-5: oklch(0.56 0.12 285);
+    --sidebar: oklch(0.978 0.014 70);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--sunset-accent) 12%, white);
+    --sidebar-accent-foreground: color-mix(in oklab, var(--sunset-accent) 64%, black);
+    --sidebar-border: oklch(0.91 0.02 65);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.18 0.03 25);
+    --terminal-foreground: oklch(0.94 0.015 75);
+}
+
+[data-sunset-glow='true'] body {
+    background:
+        radial-gradient(58rem 38rem at 8% -10%, color-mix(in oklab, var(--sunset-accent) 22%, transparent), transparent 72%),
+        radial-gradient(46rem 30rem at 105% 0%, color-mix(in oklab, oklch(0.68 0.18 330) 16%, transparent), transparent 70%),
+        var(--background);
+    background-attachment: fixed;
+}
+
+[data-sunset-glow='true'] [data-ui='button'][data-part='root'][data-color='primary']:not([data-secondary='true']) {
+    background-image: linear-gradient(
+        135deg,
+        var(--sunset-accent),
+        color-mix(in oklab, var(--sunset-accent) 52%, oklch(0.68 0.19 340))
+    );
+    border-color: transparent;
+}

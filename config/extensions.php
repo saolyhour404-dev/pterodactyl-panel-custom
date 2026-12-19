@@ -30,6 +30,9 @@ return [
     // Where extension packages are installed.
     'directory' => env('PTERODACTYL_EXTENSIONS_DIRECTORY', base_path('extensions')),
 
+    // Where the themes shipped with the panel live, beside the built-in classic theme.
+    'builtin_themes_directory' => env('PTERODACTYL_BUILTIN_THEMES_DIRECTORY', resource_path('themes')),
+
     // Where enabled extensions' built frontend assets are published.
     'assets_directory' => public_path('assets/extensions'),
 

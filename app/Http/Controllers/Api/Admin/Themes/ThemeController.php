@@ -223,7 +223,7 @@ class ThemeController extends AdminApiController
         return [
             'theme' => $theme,
             'icon_url' => $theme instanceof ExtensionManifest ? $assets->iconUrl($theme) : null,
-            'enabled' => ! $theme instanceof ExtensionManifest || once(fn (): Collection => $extensions->records())->get($id)?->enabled === true,
+            'enabled' => ! $theme instanceof ExtensionManifest || $themes->isBuiltin($id) || once(fn (): Collection => $extensions->records())->get($id)?->enabled === true,
             'active' => $themes->active() === $id,
             'previewing' => $this->previewing($request) === $id,
             'problem' => $themes->activationProblem($id),

@@ -1,0 +1,103 @@
+/*
+ * Shared game-card customization for the themes shipped with the panel.
+ * Theme settings write data-card-* attributes on <html>; per-card overrides are applied
+ * by the card customizer on the card itself.
+ */
+[data-card-root] {
+    border-radius: var(--card-radius, 1rem);
+}
+
+/* Layouts */
+[data-card-layout='compact'] [data-card-content] {
+    min-height: 12.5rem;
+    padding: 1rem 1.25rem;
+}
+
+[data-card-layout='compact'] [data-card-part='title'] {
+    margin-top: 0.375rem;
+    font-size: 1.25rem;
+    line-height: 1.7rem;
+}
+
+[data-card-layout='compact'] [data-card-part='details'] {
+    margin-top: 0.625rem;
+}
+
+[data-card-layout='compact'] [data-card-part='address'],
+[data-card-layout='compact'] [data-card-part='metrics'] {
+    font-size: 0.8125rem;
+    line-height: 1.35rem;
+}
+
+[data-card-layout='compact'] [data-card-manage] {
+    margin-top: 0.75rem;
+    height: 2rem;
+    font-size: 0.8125rem;
+}
+
+/* Surfaces */
+[data-card-surface='theme'] [data-card-root],
+[data-card-surface='glass'] [data-card-root],
+[data-card-surface='gradient'] [data-card-root],
+[data-card-surface='outline'] [data-card-root] {
+    --terminal-background: var(--card);
+    --terminal-foreground: var(--foreground);
+}
+
+[data-card-surface='glass'] [data-card-root] {
+    border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+    background-color: color-mix(in oklab, var(--card) 70%, transparent);
+    backdrop-filter: blur(18px) saturate(1.35);
+}
+
+[data-card-surface='gradient'] [data-card-root] {
+    border-color: color-mix(in oklab, var(--primary) 28%, var(--border));
+    background-color: var(--card);
+    background-image: linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--primary) 24%, var(--card)),
+        var(--card) 62%
+    );
+}
+
+[data-card-surface='outline'] [data-card-root] {
+    border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* Banners */
+[data-card-banner='false'] [data-card-backdrop],
+[data-card-banner='false'] [data-card-part='shade'],
+[data-card-banner='false'] [data-card-part='scrim'] {
+    display: none;
+}
+
+/* Detail presets */
+[data-card-details='essentials'] [data-card-part='description'],
+[data-card-details='essentials'] [data-card-part='address'],
+[data-card-details='metrics'] [data-card-part='runtime'],
+[data-card-details='metrics'] [data-card-part='description'],
+[data-card-details='metrics'] [data-card-part='address'],
+[data-card-details='minimal'] [data-card-part='runtime'],
+[data-card-details='minimal'] [data-card-part='description'],
+[data-card-details='minimal'] [data-card-part='address'],
+[data-card-details='minimal'] [data-card-part='metrics'] {
+    display: none;
+}
+
+[data-card-details='minimal'] [data-card-part='details'] {
+    display: none;
+}
+
+/* Dashboard totals */
+[data-dashboard-summary='false'] [data-card-summary-grid] {
+    display: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    [data-card-surface='glass'] [data-card-root] {
+        background-color: var(--card);
+        backdrop-filter: none;
+    }
+}

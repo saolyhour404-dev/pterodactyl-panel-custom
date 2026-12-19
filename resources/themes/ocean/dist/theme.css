@@ -1,0 +1,106 @@
+/*
+ * Ocean - a calm coastal theme with cool sea-glass surfaces and soft tides.
+ */
+:root {
+    --radius: 1rem;
+    --ocean-accent: #0ea5e9;
+    --layout-content-width: 78rem;
+    --font-sans: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --font-header: 'IBM Plex Sans', 'Roboto', system-ui, sans-serif;
+    --primary: var(--ocean-accent);
+    --primary-foreground: oklch(0.99 0 0);
+    --ring: color-mix(in oklab, var(--ocean-accent) 55%, transparent);
+    --selection: color-mix(in oklab, var(--ocean-accent) 26%, transparent);
+}
+
+.light {
+    --background: oklch(0.98 0.014 215);
+    --foreground: oklch(0.23 0.03 235);
+    --card: oklch(0.998 0.004 215);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.995 0.006 215);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.95 0.02 215);
+    --secondary-foreground: oklch(0.3 0.032 235);
+    --muted: oklch(0.955 0.016 215);
+    --muted-foreground: oklch(0.51 0.03 230);
+    --primary: color-mix(in oklab, var(--ocean-accent) 90%, black);
+    --primary-foreground: oklch(0.99 0 0);
+    --accent: color-mix(in oklab, var(--ocean-accent) 12%, white);
+    --accent-foreground: color-mix(in oklab, var(--ocean-accent) 66%, black);
+    --border: oklch(0.9 0.02 215);
+    --input: oklch(1 0 0);
+    --input-border: oklch(0.87 0.022 215);
+    --ring: color-mix(in oklab, var(--ocean-accent) 52%, transparent);
+    --chart-1: var(--ocean-accent);
+    --chart-2: oklch(0.64 0.12 175);
+    --chart-3: oklch(0.6 0.15 250);
+    --chart-4: oklch(0.68 0.12 195);
+    --chart-5: oklch(0.72 0.13 75);
+    --sidebar: oklch(0.972 0.016 215);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--ocean-accent) 11%, white);
+    --sidebar-accent-foreground: color-mix(in oklab, var(--ocean-accent) 66%, black);
+    --sidebar-border: oklch(0.905 0.02 215);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.18 0.035 230);
+    --terminal-foreground: oklch(0.93 0.015 205);
+}
+
+.dark {
+    --background: oklch(0.17 0.032 235);
+    --foreground: oklch(0.94 0.012 210);
+    --card: oklch(0.21 0.036 235);
+    --card-foreground: var(--foreground);
+    --popover: oklch(0.25 0.04 235);
+    --popover-foreground: var(--foreground);
+    --secondary: oklch(0.27 0.038 235);
+    --secondary-foreground: oklch(0.91 0.012 210);
+    --muted: oklch(0.25 0.032 235);
+    --muted-foreground: oklch(0.71 0.028 220);
+    --primary: color-mix(in oklab, var(--ocean-accent) 74%, white);
+    --primary-foreground: oklch(0.16 0.035 235);
+    --accent: color-mix(in oklab, var(--ocean-accent) 20%, oklch(0.25 0.036 235));
+    --accent-foreground: color-mix(in oklab, var(--ocean-accent) 52%, white);
+    --border: oklch(0.32 0.035 235);
+    --input: oklch(0.23 0.032 235);
+    --input-border: oklch(0.35 0.038 235);
+    --ring: color-mix(in oklab, var(--ocean-accent) 62%, white);
+    --chart-1: color-mix(in oklab, var(--ocean-accent) 72%, white);
+    --chart-2: oklch(0.76 0.13 175);
+    --chart-3: oklch(0.75 0.13 255);
+    --chart-4: oklch(0.78 0.11 195);
+    --chart-5: oklch(0.82 0.13 82);
+    --state-foreground: oklch(0.18 0.03 235);
+    --sidebar: oklch(0.19 0.032 235);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: color-mix(in oklab, var(--ocean-accent) 18%, transparent);
+    --sidebar-accent-foreground: oklch(0.92 0.02 210);
+    --sidebar-border: oklch(0.3 0.032 235);
+    --sidebar-ring: var(--ring);
+    --terminal-background: oklch(0.12 0.025 235);
+    --terminal-foreground: oklch(0.92 0.012 205);
+    --terminal-cursor: color-mix(in oklab, var(--ocean-accent) 70%, white);
+    --terminal-selection: color-mix(in oklab, var(--ocean-accent) 30%, transparent);
+}
+
+[data-ocean-waves='true'] body {
+    background:
+        radial-gradient(70rem 34rem at 50% 112%, color-mix(in oklab, var(--ocean-accent) 18%, transparent), transparent 72%),
+        radial-gradient(46rem 28rem at 4% -8%, color-mix(in oklab, oklch(0.66 0.12 180) 14%, transparent), transparent 70%),
+        var(--background);
+    background-attachment: fixed;
+}
+
+[data-ocean-waves='true'] [data-ui='button'][data-part='root'][data-color='primary']:not([data-secondary='true']) {
+    background-image: linear-gradient(
+        135deg,
+        var(--ocean-accent),
+        color-mix(in oklab, var(--ocean-accent) 58%, oklch(0.66 0.12 175))
+    );
+    border-color: transparent;
+}

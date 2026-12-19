@@ -22,6 +22,7 @@ class ListCommand extends Command
         foreach ($themes->installed() as $theme) {
             $state = match (true) {
                 $theme->id === $active => 'active',
+                $themes->isBuiltin($theme->id) => 'built in',
                 $enabled->has($theme->id) => 'enabled',
                 default => 'disabled',
             };

@@ -94,6 +94,7 @@ export function ServerStatusBadge({ state }: { state: ServerCardState }) {
 
     return (
         <span
+            data-card-part='status'
             className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-terminal-foreground/20 bg-terminal/55 px-2.5 py-1 text-xs font-medium leading-none shadow-xs backdrop-blur-sm',
                 statusText[tone]
