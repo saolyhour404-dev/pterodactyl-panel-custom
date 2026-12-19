@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
+import http from '@/api/http';
 import { listQuery, listSorts, type ListSort } from '@/api/queryParameters';
 import { allPagesQueryOptions, MAX_PER_PAGE } from '@/api/pagination';
 import { withQueryOverrides, type ResourceQueryOverrides } from '@/api/resourceQuery';
@@ -101,6 +102,13 @@ export interface CreateAllocationValues {
 
 export type DeployToken = AdminNodeDeployTokenResponse;
 export type NodeUtilization = AdminGetNodeUtilizationResponse;
+
+export interface NewNodeDeployKey {
+    token: string;
+    panel_url: string;
+    allow_insecure: boolean;
+    command: string;
+}
 
 export interface PickerNode {
     id: number;
@@ -451,6 +459,16 @@ export const useGenerateAdminNodeDeployToken = () =>
     useMutation({
         ...adminCreateNodeDeployTokenMutation(),
         onError: (error) => notifyHttpError(error, 'Unable to generate deploy token'),
+    });
+
+export const useGenerateNewNodeDeployKey = () =>
+    useMutation({
+        mutationFn: async () => {
+            const { data } = await http.post<NewNodeDeployKey>('/api/admin/nodes/deploy-key');
+
+            return data;
+        },
+        onError: (error) => notifyHttpError(error, 'Unable to generate new node deployment command'),
     });
 
 export const useCreateAdminNodeAllocations = () => {

@@ -16,6 +16,7 @@ import {
     useAdminNodes,
 } from '@/api/admin/nodes/queries';
 import CreateNodeButton from '@/components/admin/nodes/CreateNodeButton';
+import GenerateNodeDeployButton from '@/components/admin/nodes/GenerateNodeDeployButton';
 import { nodeColumns, nodeColumnVisibility } from '@/components/admin/nodes/NodeTable';
 import AdminContentBlock from '@/components/admin/AdminContentBlock';
 import AdminListEmpty from '@/components/admin/AdminListEmpty';
@@ -166,7 +167,10 @@ export default function NodesContainer() {
                         defaultValue={filter}
                     />
                 </div>
-                <CreateNodeButton />
+                <div className='flex items-center gap-2'>
+                    <GenerateNodeDeployButton />
+                    <CreateNodeButton />
+                </div>
             </form>
             {nodes ? (
                 <>

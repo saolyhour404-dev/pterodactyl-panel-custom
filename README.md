@@ -94,6 +94,10 @@ Point `node.example.com` DNS at the new VPS first and allow port 80 for certific
 `--domain`, and `--non-interactive` skips the prompt. See the [node installation guide](docs/INSTALL-NODE.md) for options
 and requirements.
 
+In the Panel, **Admin → Nodes → Deploy new node** generates a node deployment API key and a ready one-command installer
+with the Panel URL and key already filled in. Run it on a new VPS to create and set up another node (VPS 2, etc.) without
+typing the Panel URL — it prompts for a node domain or IP, or press Enter to use the detected public IPv4 over HTTP.
+
 Existing Panel nodes can also use **Admin → Nodes → Configuration → Generate Token**: the generated command now installs
 Docker + Wings on a fresh VPS and configures that exact node in one command.
 

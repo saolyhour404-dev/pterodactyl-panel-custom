@@ -15,7 +15,9 @@ Repository: [saolyhour404-dev/pterodactyl-panel-custom](https://github.com/saoly
 
 ## One command on the new VPS
 
-Use the command printed by the Panel installer, or build it from your Panel URL and deploy key:
+The easiest way for an additional VPS (VPS 2, etc.): open **Admin → Nodes → Deploy new node** in the Panel. It creates/reuses a node deployment API key and shows a complete one-command installer with the Panel URL and key already included; copy it and run it on the new VPS. You do not need to type the Panel URL manually. When run in a terminal it asks for a node domain or IP (press Enter for the detected public IPv4 over HTTP; type a node domain with DNS pointed at the VPS for automatic HTTPS).
+
+You can also use the command printed by the Panel installer, or build it from your Panel URL and deploy key:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \

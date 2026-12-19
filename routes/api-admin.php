@@ -30,6 +30,7 @@ use Pterodactyl\Http\Controllers\Api\Admin\Nodes\AvailableAllocationsController;
 use Pterodactyl\Http\Controllers\Api\Admin\Nodes\BulkDeleteAllocationsController;
 use Pterodactyl\Http\Controllers\Api\Admin\Nodes\ConfigurationController;
 use Pterodactyl\Http\Controllers\Api\Admin\Nodes\DeleteAllocationBlockController;
+use Pterodactyl\Http\Controllers\Api\Admin\Nodes\DeployKeyController;
 use Pterodactyl\Http\Controllers\Api\Admin\Nodes\DeployTokenController;
 use Pterodactyl\Http\Controllers\Api\Admin\Nodes\NodeController;
 use Pterodactyl\Http\Controllers\Api\Admin\Nodes\SystemInformationController;
@@ -242,6 +243,7 @@ Route::prefix('/servers/{server:admin_identifier}/backups')->name('api.admin.ser
 */
 Route::prefix('/nodes')->name('api.admin.nodes')->group(function (): void {
     Route::get('/', [NodeController::class, 'index']);
+    Route::post('/deploy-key', DeployKeyController::class)->middleware(RequireSessionAuthentication::class)->name('.deploy-key');
     Route::get('/{node:id}', [NodeController::class, 'show'])->name('.view');
     Route::get('/{node:id}/configuration', ConfigurationController::class)->middleware(RequireSessionAuthentication::class)->name('.configuration');
 
