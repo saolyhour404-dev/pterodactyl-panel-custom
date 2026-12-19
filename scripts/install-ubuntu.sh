@@ -1020,10 +1020,11 @@ chmod 600 "$CREDENTIAL_FILE"
 umask 022
 
 if [[ -n "$DEPLOY_KEY" ]]; then
-    NODE_DEPLOY_COMMAND="curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --panel-url $FINAL_URL --api-key $DEPLOY_KEY"
+    DEPLOY_KEY_ENCODED="ptdeploy_$(printf '%s\n%s' "${FINAL_URL%/}" "$DEPLOY_KEY" | base64 | tr -d '\r\n' | tr '+/' '-_' | tr -d '=')"
+    NODE_DEPLOY_COMMAND="curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- --api-key $DEPLOY_KEY_ENCODED"
     NODE_DEPLOY_DOMAIN_COMMAND="$NODE_DEPLOY_COMMAND --domain node.example.com"
 else
-    NODE_DEPLOY_COMMAND='Create an Application API key in Admin -> Application API (nodes, allocations, locations read/write), then run install-node.sh with --panel-url and --api-key.'
+    NODE_DEPLOY_COMMAND='Open Admin -> Nodes -> Deploy new node in the Panel to generate a node deploy key command, or create an Application API key in Admin -> Application API (nodes, allocations, locations read/write) and run install-node.sh with --panel-url and --api-key.'
     NODE_DEPLOY_DOMAIN_COMMAND=$NODE_DEPLOY_COMMAND
 fi
 
@@ -1061,6 +1062,7 @@ cat <<EOF
  PHP version:           8.3
  Queue worker:          pteroq.service
  Scheduler:             /etc/cron.d/pterodactyl
+ Web app eggs:          MySQL (MariaDB 11.4), Redis 7, Python, Laravel, Full-Stack Web App
  Credentials file:      $CREDENTIAL_FILE (root-only, chmod 600)
 ========================================================================
 
@@ -1083,7 +1085,8 @@ Next steps:
   4. SMTP mail is enabled in Admin -> Settings -> Mail. For Gmail, enter your 16-character App Password (docs/MAIL-CONFIGURATION.md).
   5. If a firewall is enabled, allow web traffic: sudo ufw allow 'Nginx Full'.
   6. Run the node command above on each new game-server VPS; see docs/INSTALL-NODE.md.
-  7. Connect your selling website to the SSO delivery API using docs/SSO-DELIVERY.md.
+  7. Deploy MySQL, Redis, Python, Laravel, or a full-stack web app from Admin -> Eggs; see docs/WEB-APP-DEPLOYMENT.md.
+  8. Connect your selling website to the SSO delivery API using docs/SSO-DELIVERY.md (egg aliases: mysql, redis, python, laravel, fullstack).
 EOF
 
 exit 0

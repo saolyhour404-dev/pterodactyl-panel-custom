@@ -71,13 +71,16 @@ post-install steps.
 ## One-command node (new VPS) installation
 
 The Panel installation creates a default location, a node deployment API key, and prints a complete one-command
-installer for each new Ubuntu/Debian VPS. Run the printed command on the new VPS (or use an Application API key with
-nodes, allocations, and locations read/write permissions):
+installer for each new Ubuntu/Debian VPS. The generated node deploy key (`ptdeploy_...`) already contains the Panel URL,
+so the command only needs `--api-key` — no `--panel-url` flag:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
-  --panel-url https://panel.example.com --api-key ptla_your_deploy_key
+  --api-key ptdeploy_your_deploy_key
 ```
+
+A plain Application API key with nodes, allocations, and locations read/write permissions also works when combined with
+`--panel-url https://panel.example.com`.
 
 This single command registers a new node in the Panel, installs Docker and Wings, creates the node configuration,
 adds default allocations (`25565-25600`), and starts `wings.service`. Defaults are auto-detected: public IPv4 (HTTP),
@@ -87,7 +90,7 @@ Encrypt HTTPS. You can also pass the domain in the same one command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
-  --panel-url https://panel.example.com --api-key ptla_your_deploy_key --domain node.example.com
+  --api-key ptdeploy_your_deploy_key --domain node.example.com
 ```
 
 Point `node.example.com` DNS at the new VPS first and allow port 80 for certificate issuance. `--fqdn` is an alias for
@@ -95,11 +98,24 @@ Point `node.example.com` DNS at the new VPS first and allow port 80 for certific
 and requirements.
 
 In the Panel, **Admin → Nodes → Deploy new node** generates a node deployment API key and a ready one-command installer
-with the Panel URL and key already filled in. Run it on a new VPS to create and set up another node (VPS 2, etc.) without
-typing the Panel URL — it prompts for a node domain or IP, or press Enter to use the detected public IPv4 over HTTP.
+that only needs `--api-key` (the Panel URL is embedded in the generated `ptdeploy_...` deploy key, so there is no
+`--panel-url` flag). Run it on a new VPS to create and set up another node (VPS 2, etc.) without typing the Panel URL —
+it prompts for a node domain or IP, or press Enter to use the detected public IPv4 over HTTP.
 
 Existing Panel nodes can also use **Admin → Nodes → Configuration → Generate Token**: the generated command now installs
 Docker + Wings on a fresh VPS and configures that exact node in one command.
+
+## Web app hosting: MySQL, Redis, Python, and Laravel
+
+This build ships five built-in **Web Apps** eggs, seeded automatically on fresh installations (and available with `php artisan db:seed --class=EggSeeder --force` on existing Panels):
+
+- **MySQL (MariaDB 11.4)** — standalone MySQL-compatible database server.
+- **Redis 7** — standalone persistent Redis cache, queue, and key-value server.
+- **Python Web App** — Python 3.12 + FastAPI/Uvicorn runtime (or deploy your own Git project).
+- **Laravel Web App** — Laravel served by FrankenPHP with MySQL and optional Redis support.
+- **Full-Stack Web App (MySQL + Redis + Python/Laravel)** — one-click all-in-one server with MySQL, Redis, a Python/FastAPI backend, and a Laravel web app on a single allocation port.
+
+Create a server with the **Full-Stack Web App** egg, allocate a port, start it, and open `http://<node-ip>:<port>/` for Laravel or `/api/health` for the Python backend. The SSO delivery API also accepts `egg: "fullstack"`, `"laravel"`, `"python"`, `"mysql"`, and `"redis"` aliases. See [docs/WEB-APP-DEPLOYMENT.md](docs/WEB-APP-DEPLOYMENT.md) for variables, credentials, routing, separate-egg setups, and troubleshooting.
 
 ## SSO server delivery API (selling website integration)
 

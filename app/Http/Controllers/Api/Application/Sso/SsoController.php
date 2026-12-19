@@ -23,6 +23,30 @@ use Pterodactyl\Models\User;
 
 class SsoController extends ApplicationApiController
 {
+    /**
+     * Convenience aliases for the built-in web application eggs, accepted by the `egg`
+     * field of the deliver endpoint in addition to an egg ID, UUID, or exact name.
+     *
+     * @var array<string, string>
+     */
+    public const array EGG_ALIASES = [
+        'mysql' => 'MySQL (MariaDB 11.4)',
+        'mariadb' => 'MySQL (MariaDB 11.4)',
+        'database' => 'MySQL (MariaDB 11.4)',
+        'redis' => 'Redis 7',
+        'python' => 'Python Web App',
+        'python-web' => 'Python Web App',
+        'python-web-app' => 'Python Web App',
+        'laravel' => 'Laravel Web App',
+        'laravel-web' => 'Laravel Web App',
+        'laravel-web-app' => 'Laravel Web App',
+        'fullstack' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'full-stack' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'fullstack-web-app' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'webapp' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'web-app' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+    ];
+
     public function resources(SsoReadRequest $request): JsonResponse
     {
         $nodes = Node::query()
@@ -91,6 +115,7 @@ class SsoController extends ApplicationApiController
                 'nodes' => $nodeData,
                 'locations' => $locations,
                 'eggs' => $eggs,
+                'egg_aliases' => self::EGG_ALIASES,
             ],
         ]);
     }
@@ -292,13 +317,23 @@ class SsoController extends ApplicationApiController
                         })
                         ->first();
                 }
+
+                if (! $egg) {
+                    $alias = self::EGG_ALIASES[mb_strtolower($value)] ?? null;
+                    if ($alias !== null) {
+                        $egg = Egg::query()
+                            ->with(['variables', 'tags'])
+                            ->whereRaw('LOWER(name) = ?', [mb_strtolower($alias)])
+                            ->first();
+                    }
+                }
             }
         }
 
         if (! $egg) {
             $reference = $eggId !== null && $eggId !== '' ? (string) $eggId : (string) $request->input('egg');
             throw ValidationException::withMessages([
-                'egg' => ["No egg was found matching '{$reference}'. Use an egg ID, UUID, or exact egg name."],
+                'egg' => ["No egg was found matching '{$reference}'. Use an egg ID, UUID, exact egg name, or alias (mysql, redis, python, laravel, fullstack)."],
             ]);
         }
 

@@ -23,7 +23,7 @@ function slugs(string $egg): array
 
 test('created eggs carry the built-in tags of their directory', function (): void {
     DB::table('taggables')->delete();
-    Tag::query()->whereIn('slug', ['minecraft', 'srcds', 'garrysmod', 'voice', 'rust'])->delete();
+    Tag::query()->whereIn('slug', ['minecraft', 'srcds', 'garrysmod', 'voice', 'rust', 'web-app'])->delete();
     Egg::query()->delete();
 
     $this->seed(EggSeeder::class);
@@ -33,7 +33,13 @@ test('created eggs carry the built-in tags of their directory', function (): voi
         ->and(slugs('Insurgency'))->toBe(['srcds'])
         ->and(slugs('Teamspeak3 Server'))->toBe(['voice'])
         ->and(slugs('Rust'))->toBe(['rust'])
-        ->and(Tag::query()->where('slug', 'srcds')->sole()->name)->toBe('Source Engine');
+        ->and(slugs('MySQL (MariaDB 11.4)'))->toBe(['web-app'])
+        ->and(slugs('Redis 7'))->toBe(['web-app'])
+        ->and(slugs('Python Web App'))->toBe(['web-app'])
+        ->and(slugs('Laravel Web App'))->toBe(['web-app'])
+        ->and(slugs('Full-Stack Web App (MySQL + Redis + Python/Laravel)'))->toBe(['web-app'])
+        ->and(Tag::query()->where('slug', 'srcds')->sole()->name)->toBe('Source Engine')
+        ->and(Tag::query()->where('slug', 'web-app')->sole()->name)->toBe('Web Apps');
 });
 
 test('reseeding leaves the tags of existing eggs alone, even when an egg file replaces them', function (): void {

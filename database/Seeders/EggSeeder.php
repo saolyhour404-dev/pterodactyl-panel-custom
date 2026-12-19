@@ -28,6 +28,7 @@ class EggSeeder extends Seeder
         'source-engine' => [EggSpecificTags::Srcds],
         'voice-servers' => [EggSpecificTags::Voice],
         'rust' => [EggSpecificTags::Rust],
+        'web-apps' => [EggSpecificTags::WebApp],
     ];
 
     /**

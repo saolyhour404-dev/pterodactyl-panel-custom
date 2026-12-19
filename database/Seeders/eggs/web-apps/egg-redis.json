@@ -1,0 +1,52 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-19T00:00:00+00:00",
+    "name": "Redis 7",
+    "author": "saolyhour404-dev@users.noreply.github.com",
+    "description": "Persistent Redis 7 in-memory cache, queue, and key-value server. Save it as a Pterodactyl server and connect to the node IP and primary allocation port using the configured password. AOF persistence stores data in /home/container/.redis.",
+    "features": null,
+    "docker_images": {
+        "Redis 7": "ghcr.io/pterodactyl/yolks:redis_7"
+    },
+    "file_denylist": [],
+    "startup": "exec bash /home/container/.pterostack/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"[PteroStack] READY\"}",
+        "logs": "{}",
+        "stop": "^SIGTERM"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Pterodactyl web-app egg installer: Redis 7\nset -euo pipefail\n\nSERVER_DIR=\"/mnt/server\"\nBASE_DIR=\"$SERVER_DIR/.pterostack\"\n\ngen_secret() {\n    local value=\"\"\n    value=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 32 || true)\n    if [ -z \"$value\" ]; then\n        value=$(date +%s%N | sha256sum | cut -c1-32)\n    fi\n    printf '%s' \"$value\"\n}\n\nquote() { printf '%q' \"$1\"; }\n\nPASS=\"${REDIS_PASSWORD:-}\"\nif [ -z \"$PASS\" ]; then\n    PASS=$(gen_secret)\n    echo \"[install] No REDIS_PASSWORD was supplied; generated a random password.\"\nfi\n\nmkdir -p \"$SERVER_DIR\" \"$BASE_DIR\"\n{\n    printf 'SAVED_REDIS_PASSWORD=%s\\n' \"$(quote \"$PASS\")\"\n} > \"$BASE_DIR/secrets.env\"\nchmod 666 \"$BASE_DIR/secrets.env\"\n\ncat > \"$BASE_DIR/start.sh\" <<'START_SCRIPT'\n#!/bin/bash\n# Pterodactyl web-app runtime: Redis 7\nset -Eeuo pipefail\n\ncd /home/container\nBASE_DIR=\"/home/container/.pterostack\"\n# shellcheck disable=SC1091\n[ -f \"$BASE_DIR/secrets.env\" ] && source \"$BASE_DIR/secrets.env\"\n\nPORT=\"${SERVER_PORT:-6379}\"\nPASS=\"${REDIS_PASSWORD:-${SAVED_REDIS_PASSWORD:-}}\"\nif [ -z \"$PASS\" ]; then\n    echo \"[PteroStack] ERROR: REDIS_PASSWORD is empty and no saved password exists. Reinstall the server.\"\n    exit 1\nfi\n\nMEMORY_MB=\"${SERVER_MEMORY:-0}\"\nMAXMEMORY_MB=\"${REDIS_MAXMEMORY_MB:-0}\"\nif [ -z \"$MAXMEMORY_MB\" ] || [ \"$MAXMEMORY_MB\" = \"0\" ]; then\n    if [[ \"$MEMORY_MB\" =~ ^[0-9]+$ ]] && [ \"$MEMORY_MB\" -gt 0 ]; then\n        MAXMEMORY_MB=$(( MEMORY_MB * 80 / 100 ))\n        [ \"$MAXMEMORY_MB\" -lt 16 ] && MAXMEMORY_MB=16\n    else\n        MAXMEMORY_MB=0\n    fi\nfi\n\nmkdir -p /home/container/.redis\nREDIS_ARGS=(\n    --bind 0.0.0.0\n    --port \"$PORT\"\n    --dir /home/container/.redis\n    --appendonly yes\n    --save 60 1\n    --save 300 10\n    --requirepass \"$PASS\"\n    --protected-mode yes\n    --daemonize no\n    --databases 16\n)\nif [[ \"$MAXMEMORY_MB\" =~ ^[0-9]+$ ]] && [ \"$MAXMEMORY_MB\" -gt 0 ]; then\n    REDIS_ARGS+=(--maxmemory \"${MAXMEMORY_MB}mb\")\nfi\n\nREDIS_PID=\"\"\ncleanup() {\n    if [ -n \"$REDIS_PID\" ] && kill -0 \"$REDIS_PID\" 2>/dev/null; then\n        kill -TERM \"$REDIS_PID\" 2>/dev/null || true\n        wait \"$REDIS_PID\" 2>/dev/null || true\n    fi\n}\ntrap cleanup EXIT\ntrap 'exit 0' TERM INT\n\necho \"[PteroStack] Starting Redis on port ${PORT}...\"\nredis-server \"${REDIS_ARGS[@]}\" &\nREDIS_PID=$!\n\nREADY=0\nfor _ in $(seq 1 120); do\n    if ! kill -0 \"$REDIS_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: Redis exited before it became ready.\"\n        exit 1\n    fi\n    if REDISCLI_AUTH=\"$PASS\" redis-cli -h 127.0.0.1 -p \"$PORT\" ping 2>/dev/null | grep -q '^PONG$'; then\n        READY=1\n        break\n    fi\n    sleep 0.25\ndone\n\nif [ \"$READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: Redis did not become ready in time.\"\n    exit 1\nfi\n\necho \"[PteroStack] Redis is ready on port ${PORT}.\"\necho \"[PteroStack] Host: <node-ip>:${PORT} | Password: (the REDIS_PASSWORD value)\"\necho \"[PteroStack] READY\"\n\nwait \"$REDIS_PID\"\nSTART_SCRIPT\n\nchmod 777 \"$BASE_DIR/start.sh\"\nchmod 777 \"$SERVER_DIR\" \"$BASE_DIR\"\necho \"[install] Installation complete. Redis data persists in /home/container/.redis.\"\n",
+            "container": "redis:7-bookworm",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Redis Password",
+            "description": "Password required by clients (requirepass). Leave blank to auto-generate one during installation. Changing this value applies on the next server start.",
+            "env_variable": "REDIS_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Max Memory (MB)",
+            "description": "Maxmemory limit in MB. 0 = automatically use 80% of the server memory limit.",
+            "env_variable": "REDIS_MAXMEMORY_MB",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:0|max:1048576",
+            "field_type": "text"
+        }
+    ]
+}

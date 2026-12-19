@@ -57,7 +57,7 @@ class DeliverServerRequest extends ApplicationApiRequest
                 'required_without:egg_id',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (! is_int($value) && ! is_float($value) && ! is_string($value)) {
-                        $fail('The egg field must be an egg ID, UUID, or exact egg name.');
+                        $fail('The egg field must be an egg ID, UUID, exact egg name, or alias (mysql, redis, python, laravel, fullstack).');
                     }
                 },
             ],

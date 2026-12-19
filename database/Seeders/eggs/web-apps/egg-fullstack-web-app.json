@@ -1,0 +1,222 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-19T00:00:00+00:00",
+    "name": "Full-Stack Web App (MySQL + Redis + Python/Laravel)",
+    "author": "saolyhour404-dev@users.noreply.github.com",
+    "description": "One-click full-stack web app server: MySQL (MariaDB 11.4), Redis 7, a Python/FastAPI backend, and a Laravel web app served by FrankenPHP. All services run privately inside one Pterodactyl container and the web app is exposed on the primary allocation port. STACK=fullstack routes /api/* and /py/* to the Python backend and everything else to Laravel; STACK=laravel runs only Laravel + MySQL + Redis; STACK=python runs only the Python backend + MySQL + Redis on the public port. Supply LARAVEL_REPO / PYTHON_REPO or leave them blank for generated starter apps.",
+    "features": null,
+    "docker_images": {
+        "MariaDB 11.4 + Python + FrankenPHP": "ghcr.io/parkervcp/yolks:mariadb_11.4"
+    },
+    "file_denylist": [],
+    "startup": "exec bash /home/container/.pterostack/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"[PteroStack] READY\"}",
+        "logs": "{}",
+        "stop": "^SIGTERM"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Pterodactyl web-app egg installer: Full-Stack Web App (MySQL + Redis + Python/Laravel)\nset -euo pipefail\n\nSERVER_DIR=\"/mnt/server\"\nBASE_DIR=\"$SERVER_DIR/.pterostack\"\nFRANKENPHP_VERSION=\"v1.14.2\"\nPYTHON_RELEASE=\"20261215\"\nPYTHON_VERSION=\"3.12.16\"\nREDIS_VERSION=\"7.4.5\"\n\nlog() { printf '[install] %s\\n' \"$*\"; }\n\ngen_secret() {\n    local value=\"\"\n    value=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 32 || true)\n    if [ -z \"$value\" ]; then\n        value=$(date +%s%N | sha256sum | cut -c1-32)\n    fi\n    printf '%s' \"$value\"\n}\n\ngen_app_key() {\n    local raw\n    raw=$(head -c 32 /dev/urandom | base64 | tr -d '\\r\\n')\n    printf 'base64:%s' \"$raw\"\n}\n\nquote() { printf '%q' \"$1\"; }\n\nSTACK_RAW=\"${STACK:-fullstack}\"\ncase \"${STACK_RAW,,}\" in\n    fullstack|full-stack|both|laravel+python|python+laravel) STACK=\"fullstack\" ;;\n    laravel|php|laravel-only) STACK=\"laravel\" ;;\n    python|python-only|api|python-api) STACK=\"python\" ;;\n    *)\n        echo \"[install] Invalid STACK value '${STACK_RAW}'. Use fullstack, laravel, or python.\" >&2\n        exit 1\n        ;;\nesac\nlog \"Selected stack: ${STACK}\"\n\nexport DEBIAN_FRONTEND=noninteractive\nlog \"Installing build prerequisites...\"\napt-get update -qq\napt-get install -y -qq --no-install-recommends ca-certificates curl git unzip tar build-essential >/dev/null\n\nmkdir -p \"$SERVER_DIR\" \"$BASE_DIR/bin\" \"$BASE_DIR/tmp\" \"$BASE_DIR/run\" \\\n    \"$BASE_DIR/data/mysql\" \"$BASE_DIR/data/redis\"\n\nDB_NAME=\"${MYSQL_DATABASE:-app}\"\nDB_USER=\"${MYSQL_USER:-app}\"\nDB_PASS=\"${MYSQL_PASSWORD:-}\"\n[ -n \"$DB_PASS\" ] || { DB_PASS=$(gen_secret); log \"Generated a random MySQL password.\"; }\nREDIS_PASS=\"${REDIS_PASSWORD:-}\"\n[ -n \"$REDIS_PASS\" ] || { REDIS_PASS=$(gen_secret); log \"Generated a random Redis password.\"; }\nAPP_KEY_VALUE=\"${APP_KEY:-}\"\n[ -n \"$APP_KEY_VALUE\" ] || { APP_KEY_VALUE=$(gen_app_key); log \"Generated a Laravel APP_KEY.\"; }\n\n{\n    printf 'SAVED_DB_NAME=%s\\n' \"$(quote \"$DB_NAME\")\"\n    printf 'SAVED_DB_USER=%s\\n' \"$(quote \"$DB_USER\")\"\n    printf 'SAVED_DB_PASSWORD=%s\\n' \"$(quote \"$DB_PASS\")\"\n    printf 'SAVED_REDIS_PASSWORD=%s\\n' \"$(quote \"$REDIS_PASS\")\"\n    printf 'SAVED_APP_KEY=%s\\n' \"$(quote \"$APP_KEY_VALUE\")\"\n} > \"$BASE_DIR/secrets.env\"\nchmod 666 \"$BASE_DIR/secrets.env\"\n\nARCH=$(uname -m)\ncase \"$ARCH\" in\n    x86_64|amd64) BIN_ARCH=\"x86_64\"; PY_ARCH=\"x86_64\" ;;\n    aarch64|arm64) BIN_ARCH=\"aarch64\"; PY_ARCH=\"aarch64\" ;;\n    *) echo \"[install] Unsupported architecture: $ARCH\" >&2; exit 1 ;;\nesac\n\nlog \"Building Redis ${REDIS_VERSION} for the runtime container...\"\nBUILD_TMP=\"$BASE_DIR/tmp/redis-build\"\nrm -rf \"$BUILD_TMP\"\nmkdir -p \"$BUILD_TMP\"\ncurl -fsSL --retry 3 --retry-delay 2 \"https://download.redis.io/releases/redis-${REDIS_VERSION}.tar.gz\" -o \"$BUILD_TMP/redis.tar.gz\"\ntar -xzf \"$BUILD_TMP/redis.tar.gz\" -C \"$BUILD_TMP\"\nif ! make -C \"$BUILD_TMP/redis-${REDIS_VERSION}\" -j\"$(nproc)\" MALLOC=libc BUILD_TLS=no >\"$BUILD_TMP/build.log\" 2>&1; then\n    tail -n 80 \"$BUILD_TMP/build.log\" || true\n    echo \"[install] Redis build failed.\" >&2\n    exit 1\nfi\ninstall -m 755 \"$BUILD_TMP/redis-${REDIS_VERSION}/src/redis-server\" \"$BASE_DIR/bin/redis-server\"\ninstall -m 755 \"$BUILD_TMP/redis-${REDIS_VERSION}/src/redis-cli\" \"$BASE_DIR/bin/redis-cli\"\nrm -rf \"$BUILD_TMP\"\nlog \"Redis binaries installed.\"\n\nif [ \"$STACK\" != \"laravel\" ]; then\n    log \"Downloading standalone Python ${PYTHON_VERSION} (${PY_ARCH})...\"\n    PY_TARBALL=\"$BASE_DIR/tmp/python.tar.gz\"\n    curl -fsSL --retry 3 --retry-delay 2 \\\n        \"https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_RELEASE}/cpython-${PYTHON_VERSION}%2B${PYTHON_RELEASE}-${PY_ARCH}-unknown-linux-gnu-install_only_stripped.tar.gz\" \\\n        -o \"$PY_TARBALL\"\n    rm -rf \"$BASE_DIR/python\" \"$BASE_DIR/tmp/python-extract\"\n    mkdir -p \"$BASE_DIR/tmp/python-extract\"\n    tar -xzf \"$PY_TARBALL\" -C \"$BASE_DIR/tmp/python-extract\"\n    mv \"$BASE_DIR/tmp/python-extract/python\" \"$BASE_DIR/python\"\n    rm -rf \"$BASE_DIR/tmp/python-extract\" \"$PY_TARBALL\"\n    \"$BASE_DIR/python/bin/python3\" --version\nfi\n\nPHP_BIN=\"\"\nCOMPOSER=\"\"\nif [ \"$STACK\" != \"python\" ]; then\n    log \"Downloading FrankenPHP ${FRANKENPHP_VERSION} (${BIN_ARCH})...\"\n    curl -fsSL --retry 3 --retry-delay 2 \\\n        \"https://github.com/php/frankenphp/releases/download/${FRANKENPHP_VERSION}/frankenphp-linux-${BIN_ARCH}\" \\\n        -o \"$BASE_DIR/bin/frankenphp\"\n    chmod 755 \"$BASE_DIR/bin/frankenphp\"\n    \"$BASE_DIR/bin/frankenphp\" version | head -n 2 || true\n\n    log \"Downloading Composer...\"\n    curl -fsSL --retry 3 --retry-delay 2 https://getcomposer.org/composer-stable.phar -o \"$BASE_DIR/bin/composer.phar\"\n    chmod 755 \"$BASE_DIR/bin/composer.phar\"\n    PHP_BIN=\"$BASE_DIR/bin/frankenphp\"\n    COMPOSER=\"$BASE_DIR/bin/composer.phar\"\nfi\n\nlog \"Initializing the MariaDB data directory...\"\nif [ ! -d \"$BASE_DIR/data/mysql/mysql\" ]; then\n    mariadb-install-db \\\n        --user=root \\\n        --datadir=\"$BASE_DIR/data/mysql\" \\\n        --auth-root-authentication-method=normal \\\n        --skip-test-db >/dev/null\nelse\n    log \"Existing MariaDB data directory found; keeping it.\"\nfi\n\nif [ \"$STACK\" != \"python\" ]; then\n    log \"Preparing the Laravel application...\"\n    LARAVEL_TMP=\"$BASE_DIR/tmp/laravel-src\"\n    rm -rf \"$LARAVEL_TMP\"\n    if [ -n \"${LARAVEL_REPO:-}\" ]; then\n        log \"Cloning ${LARAVEL_REPO}...\"\n        if [ -n \"${LARAVEL_BRANCH:-}\" ]; then\n            git clone --depth 1 --branch \"$LARAVEL_BRANCH\" \"$LARAVEL_REPO\" \"$LARAVEL_TMP\"\n        else\n            git clone --depth 1 \"$LARAVEL_REPO\" \"$LARAVEL_TMP\"\n        fi\n        shopt -s dotglob nullglob\n        for entry in \"$LARAVEL_TMP\"/*; do\n            name=$(basename \"$entry\")\n            [ \"$name\" = \".pterostack\" ] && continue\n            rm -rf \"${SERVER_DIR:?}/$name\"\n            cp -a \"$entry\" \"$SERVER_DIR/\"\n        done\n        shopt -u dotglob nullglob\n        rm -rf \"$LARAVEL_TMP\"\n\n        log \"Installing Composer dependencies...\"\n        cd \"$SERVER_DIR\"\n        if ! \"$PHP_BIN\" php-cli \"$COMPOSER\" install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts --no-ansi; then\n            log \"Retrying Composer install while ignoring the PHP platform requirement...\"\n            \"$PHP_BIN\" php-cli \"$COMPOSER\" install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts --no-ansi --ignore-platform-req=php\n        fi\n    else\n        if [ ! -f \"$SERVER_DIR/artisan\" ]; then\n            log \"No LARAVEL_REPO supplied; creating a fresh Laravel application with Composer...\"\n            if ! \"$PHP_BIN\" php-cli \"$COMPOSER\" create-project laravel/laravel \"$LARAVEL_TMP\" --no-interaction --prefer-dist --no-scripts --no-ansi; then\n                rm -rf \"$LARAVEL_TMP\"\n                log \"Retrying Laravel create-project while ignoring the PHP platform requirement...\"\n                \"$PHP_BIN\" php-cli \"$COMPOSER\" create-project laravel/laravel \"$LARAVEL_TMP\" --no-interaction --prefer-dist --no-scripts --no-ansi --ignore-platform-req=php\n            fi\n            shopt -s dotglob nullglob\n            for entry in \"$LARAVEL_TMP\"/*; do\n                name=$(basename \"$entry\")\n                [ \"$name\" = \".pterostack\" ] && continue\n                rm -rf \"${SERVER_DIR:?}/$name\"\n                cp -a \"$entry\" \"$SERVER_DIR/\"\n            done\n            shopt -u dotglob nullglob\n            rm -rf \"$LARAVEL_TMP\"\n        else\n            log \"Existing Laravel project found; keeping user files.\"\n        fi\n\n        if [ ! -f \"$SERVER_DIR/vendor/autoload.php\" ] && [ -f \"$SERVER_DIR/composer.json\" ]; then\n            log \"Installing Composer dependencies...\"\n            cd \"$SERVER_DIR\"\n            if ! \"$PHP_BIN\" php-cli \"$COMPOSER\" install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts --no-ansi; then\n                log \"Retrying Composer install while ignoring the PHP platform requirement...\"\n                \"$PHP_BIN\" php-cli \"$COMPOSER\" install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts --no-ansi --ignore-platform-req=php\n            fi\n        fi\n    fi\n\n    if [ ! -f \"$SERVER_DIR/.env\" ] && [ -f \"$SERVER_DIR/.env.example\" ]; then\n        cp \"$SERVER_DIR/.env.example\" \"$SERVER_DIR/.env\"\n    fi\n    mkdir -p \"$SERVER_DIR/storage/framework/cache/data\" \\\n        \"$SERVER_DIR/storage/framework/sessions\" \\\n        \"$SERVER_DIR/storage/framework/views\" \\\n        \"$SERVER_DIR/storage/logs\" \\\n        \"$SERVER_DIR/bootstrap/cache\" 2>/dev/null || true\n\n    cat > \"$SERVER_DIR/php.ini\" <<'PHP_INI'\nexpose_php = Off\nmemory_limit = 256M\nupload_max_filesize = 100M\npost_max_size = 100M\nmax_execution_time = 120\nmax_input_vars = 5000\ndate.timezone = UTC\nopcache.enable = 1\nopcache.memory_consumption = 128\nopcache.max_accelerated_files = 20000\nopcache.validate_timestamps = 1\nPHP_INI\nfi\n\nif [ \"$STACK\" != \"laravel\" ]; then\n    log \"Preparing the Python backend in /backend...\"\n    BACKEND_DIR=\"$SERVER_DIR/backend\"\n    if [ -n \"${PYTHON_REPO:-}\" ]; then\n        PY_TMP=\"$BASE_DIR/tmp/python-src\"\n        rm -rf \"$PY_TMP\"\n        log \"Cloning ${PYTHON_REPO}...\"\n        if [ -n \"${PYTHON_BRANCH:-}\" ]; then\n            git clone --depth 1 --branch \"$PYTHON_BRANCH\" \"$PYTHON_REPO\" \"$PY_TMP\"\n        else\n            git clone --depth 1 \"$PYTHON_REPO\" \"$PY_TMP\"\n        fi\n        rm -rf \"$BACKEND_DIR\"\n        mkdir -p \"$BACKEND_DIR\"\n        shopt -s dotglob nullglob\n        for entry in \"$PY_TMP\"/*; do\n            cp -a \"$entry\" \"$BACKEND_DIR/\"\n        done\n        shopt -u dotglob nullglob\n        rm -rf \"$PY_TMP\"\n    else\n        mkdir -p \"$BACKEND_DIR\"\n        if [ ! -f \"$BACKEND_DIR/main.py\" ]; then\n            log \"No PYTHON_REPO supplied; creating a starter FastAPI backend...\"\n            cat > \"$BACKEND_DIR/main.py\" <<'PY'\nimport os\nimport time\nfrom contextlib import closing\n\nfrom fastapi import FastAPI\nfrom fastapi.middleware.cors import CORSMiddleware\nfrom fastapi.responses import JSONResponse\n\napp = FastAPI(title=\"PteroStack Python Backend\", version=\"1.0.0\")\napp.add_middleware(\n    CORSMiddleware,\n    allow_origins=[\"*\"],\n    allow_credentials=False,\n    allow_methods=[\"*\"],\n    allow_headers=[\"*\"],\n)\n\n\ndef env(name: str, default: str = \"\") -> str:\n    return os.getenv(name, default) or default\n\n\ndef env_int(name: str, default: int) -> int:\n    try:\n        return int(env(name, str(default)))\n    except ValueError:\n        return default\n\n\ndef get_db_connection():\n    import pymysql\n\n    return pymysql.connect(\n        host=env(\"DB_HOST\", \"127.0.0.1\"),\n        port=env_int(\"DB_PORT\", 3306),\n        user=env(\"DB_USERNAME\", env(\"DB_USER\", \"app\")),\n        password=env(\"DB_PASSWORD\", \"\"),\n        database=env(\"DB_DATABASE\", env(\"DB_NAME\", \"app\")),\n        connect_timeout=2,\n        read_timeout=3,\n        write_timeout=3,\n        cursorclass=pymysql.cursors.DictCursor,\n    )\n\n\ndef get_redis_client():\n    import redis\n\n    return redis.Redis(\n        host=env(\"REDIS_HOST\", \"127.0.0.1\"),\n        port=env_int(\"REDIS_PORT\", 6379),\n        password=env(\"REDIS_PASSWORD\", \"\") or None,\n        db=env_int(\"REDIS_DB\", 0),\n        socket_connect_timeout=2,\n        socket_timeout=2,\n        decode_responses=True,\n    )\n\n\n@app.get(\"/\")\ndef root():\n    return {\n        \"service\": \"PteroStack Python Backend\",\n        \"status\": \"ok\",\n        \"docs\": \"/docs\",\n        \"health\": \"/api/health\",\n    }\n\n\n@app.get(\"/api/health\")\ndef health():\n    return {\"status\": \"ok\", \"service\": \"python-backend\", \"time\": int(time.time())}\n\n\n@app.get(\"/api/info\")\ndef info():\n    return {\n        \"framework\": \"FastAPI\",\n        \"python\": os.sys.version.split()[0],\n        \"database\": {\n            \"host\": env(\"DB_HOST\", \"127.0.0.1\"),\n            \"port\": env_int(\"DB_PORT\", 3306),\n            \"database\": env(\"DB_DATABASE\", env(\"DB_NAME\", \"app\")),\n            \"user\": env(\"DB_USERNAME\", env(\"DB_USER\", \"app\")),\n        },\n        \"redis\": {\n            \"host\": env(\"REDIS_HOST\", \"127.0.0.1\"),\n            \"port\": env_int(\"REDIS_PORT\", 6379),\n        },\n    }\n\n\n@app.get(\"/api/db-check\")\ndef db_check():\n    try:\n        with closing(get_db_connection()) as connection:\n            with connection.cursor() as cursor:\n                cursor.execute(\"SELECT VERSION() AS version, DATABASE() AS `database`\")\n                row = cursor.fetchone()\n        return {\"status\": \"ok\", **(row or {})}\n    except Exception as exc:  # noqa: BLE001 - surfaced to the operator for setup\n        return JSONResponse(status_code=503, content={\"status\": \"error\", \"detail\": str(exc)})\n\n\n@app.get(\"/api/cache-check\")\ndef cache_check():\n    try:\n        client = get_redis_client()\n        return {\n            \"status\": \"ok\",\n            \"pong\": bool(client.ping()),\n            \"visits\": int(client.incr(\"pterostack:visits\")),\n        }\n    except Exception as exc:  # noqa: BLE001 - surfaced to the operator for setup\n        return JSONResponse(status_code=503, content={\"status\": \"error\", \"detail\": str(exc)})\nPY\n            cat > \"$BACKEND_DIR/requirements.txt\" <<'REQ'\nfastapi\nuvicorn[standard]\npymysql\nredis\nREQ\n            cat > \"$BACKEND_DIR/README.md\" <<'MD'\n# Python Backend (PteroStack Full-Stack Web App)\n\nThis FastAPI backend is served by the Python runtime installed under `.pterostack/python`.\nIn the full stack, requests to `/api/*` and `/py/*` are proxied here by FrankenPHP;\n`/api/*` keeps its path and `/py/*` strips the `/py` prefix.\n\n- `main.py` — ASGI app (`main:app`)\n- `requirements.txt` — dependencies installed into `.pylib`\n- Environment: `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`,\n  `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`\n\nRestart the server after changing `requirements.txt`; the start script installs new packages.\nMD\n        else\n            log \"Existing Python backend found; keeping user files.\"\n        fi\n    fi\n\n    if [ -f \"$BACKEND_DIR/requirements.txt\" ]; then\n        log \"Installing Python backend requirements...\"\n        rm -rf \"$BACKEND_DIR/.pylib\"\n        mkdir -p \"$BACKEND_DIR/.pylib\"\n        \"$BASE_DIR/python/bin/python3\" -m pip install --disable-pip-version-check --no-cache-dir \\\n            --target \"$BACKEND_DIR/.pylib\" -r \"$BACKEND_DIR/requirements.txt\"\n        sha256sum \"$BACKEND_DIR/requirements.txt\" | awk '{print $1}' > \"$BACKEND_DIR/.pylib/.requirements.sha256\"\n        chmod 666 \"$BACKEND_DIR/.pylib/.requirements.sha256\"\n        if [ -d \"$BACKEND_DIR/.pylib/bin\" ]; then\n            # Console scripts generated by pip point at the installer mount; rewrite them for the runtime path.\n            for script_file in \"$BACKEND_DIR/.pylib/bin\"/*; do\n                [ -f \"$script_file\" ] || continue\n                sed -i '1s|^#!/mnt/server/|#!/home/container/|' \"$script_file\"\n            done\n        fi\n    else\n        log \"No backend/requirements.txt found; skipping Python dependency installation.\"\n        mkdir -p \"$BACKEND_DIR/.pylib\"\n    fi\nfi\n\nlog \"Writing the runtime supervisor...\"\ncat > \"$BASE_DIR/start.sh\" <<'START_SCRIPT'\n#!/bin/bash\n# Pterodactyl web-app runtime: Full-Stack Web App (MySQL + Redis + Python/Laravel)\nset -Eeuo pipefail\n\ncd /home/container\nBASE_DIR=\"/home/container/.pterostack\"\n# shellcheck disable=SC1091\n[ -f \"$BASE_DIR/secrets.env\" ] && source \"$BASE_DIR/secrets.env\"\n\nSTACK_RAW=\"${STACK:-fullstack}\"\ncase \"${STACK_RAW,,}\" in\n    fullstack|full-stack|both|laravel+python|python+laravel) STACK=\"fullstack\" ;;\n    laravel|php|laravel-only) STACK=\"laravel\" ;;\n    python|python-only|api|python-api) STACK=\"python\" ;;\n    *)\n        echo \"[PteroStack] ERROR: Invalid STACK value '${STACK_RAW}'. Use fullstack, laravel, or python.\"\n        exit 1\n        ;;\nesac\n\nDB_NAME=\"${MYSQL_DATABASE:-${SAVED_DB_NAME:-app}}\"\nDB_USER=\"${MYSQL_USER:-${SAVED_DB_USER:-app}}\"\nDB_PASS=\"${MYSQL_PASSWORD:-${SAVED_DB_PASSWORD:-}}\"\nREDIS_PASS=\"${REDIS_PASSWORD:-${SAVED_REDIS_PASSWORD:-}}\"\nAPP_KEY_VALUE=\"${APP_KEY:-${SAVED_APP_KEY:-}}\"\n\nif ! [[ \"$DB_NAME\" =~ ^[A-Za-z0-9_]+$ ]]; then\n    echo \"[PteroStack] ERROR: MYSQL_DATABASE may only contain letters, digits, and underscores.\"\n    exit 1\nfi\nif ! [[ \"$DB_USER\" =~ ^[A-Za-z0-9_]+$ ]]; then\n    echo \"[PteroStack] ERROR: MYSQL_USER may only contain letters, digits, and underscores.\"\n    exit 1\nfi\nif [ -z \"$DB_PASS\" ] || [ -z \"$REDIS_PASS\" ]; then\n    echo \"[PteroStack] ERROR: Database or Redis password is missing. Reinstall the server.\"\n    exit 1\nfi\nif [ -z \"$APP_KEY_VALUE\" ]; then\n    APP_KEY_VALUE=\"base64:$(head -c 32 /dev/urandom | base64 | tr -d '\\r\\n')\"\nfi\n\nif [ \"$STACK\" != \"python\" ] && [ ! -x \"$BASE_DIR/bin/frankenphp\" ]; then\n    echo \"[PteroStack] ERROR: STACK=${STACK} requires Laravel/FrankenPHP, but this server was installed without them. Reinstall the server or set STACK=python.\"\n    exit 1\nfi\nif [ \"$STACK\" != \"laravel\" ] && { [ ! -d /home/container/backend ] || [ ! -x \"$BASE_DIR/python/bin/python3\" ]; }; then\n    echo \"[PteroStack] ERROR: STACK=${STACK} requires the Python backend, but this server was installed without it. Reinstall the server or set STACK=laravel.\"\n    exit 1\nfi\n\nSERVER_PORT=\"${SERVER_PORT:-8000}\"\nexport SERVER_PORT\npick_port() {\n    local port=$1\n    while [ \"$port\" = \"$SERVER_PORT\" ]; do port=$((port + 1)); done\n    printf '%s' \"$port\"\n}\nMYSQL_PORT=$(pick_port 13306)\nREDIS_PORT=$(pick_port 16379)\nPY_PORT=$(pick_port 18001)\nexport MYSQL_PORT REDIS_PORT PY_PORT\n\nMEMORY_MB=\"${SERVER_MEMORY:-1024}\"\nif ! [[ \"$MEMORY_MB\" =~ ^[0-9]+$ ]] || [ \"$MEMORY_MB\" -lt 128 ]; then MEMORY_MB=1024; fi\nPOOL_MB=$(( MEMORY_MB / 5 ))\n[ \"$POOL_MB\" -lt 32 ] && POOL_MB=32\n[ \"$POOL_MB\" -gt 512 ] && POOL_MB=512\nREDIS_MEM_MB=$(( MEMORY_MB * 15 / 100 ))\n[ \"$REDIS_MEM_MB\" -lt 16 ] && REDIS_MEM_MB=16\n\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ]; then\n    if [ \"$STACK\" != \"python\" ] && [ -d /home/container/.git ] && [ -n \"${LARAVEL_REPO:-}\" ]; then\n        echo \"[PteroStack] Pulling latest Laravel code...\"\n        git -C /home/container pull --ff-only || echo \"[PteroStack] WARNING: Laravel git pull failed; continuing with current files.\"\n    fi\n    if [ \"$STACK\" != \"laravel\" ] && [ -d /home/container/backend/.git ] && [ -n \"${PYTHON_REPO:-}\" ]; then\n        echo \"[PteroStack] Pulling latest Python backend code...\"\n        git -C /home/container/backend pull --ff-only || echo \"[PteroStack] WARNING: Python git pull failed; continuing with current files.\"\n    fi\nfi\n\nPIDS=()\nSHUTTING_DOWN=0\ncleanup() {\n    [ \"$SHUTTING_DOWN\" = \"1\" ] && return 0\n    SHUTTING_DOWN=1\n    trap - EXIT TERM INT\n    if [ \"${#PIDS[@]}\" -gt 0 ]; then\n        echo \"[PteroStack] Stopping services...\"\n        local idx pid\n        for (( idx=${#PIDS[@]}-1; idx>=0; idx-- )); do\n            pid=${PIDS[$idx]}\n            kill -TERM \"$pid\" 2>/dev/null || true\n        done\n        local alive\n        for _ in $(seq 1 80); do\n            alive=0\n            for pid in \"${PIDS[@]}\"; do\n                kill -0 \"$pid\" 2>/dev/null && alive=1\n            done\n            [ \"$alive\" -eq 0 ] && break\n            sleep 0.25\n        done\n        for pid in \"${PIDS[@]}\"; do\n            kill -KILL \"$pid\" 2>/dev/null || true\n        done\n        wait 2>/dev/null || true\n    fi\n}\ntrap cleanup EXIT\ntrap 'exit 0' TERM INT\n\nwait_port() {\n    local host=$1 port=$2 label=$3 tries=${4:-160}\n    local i\n    for (( i=0; i<tries; i++ )); do\n        if (echo >/dev/tcp/\"$host\"/\"$port\") >/dev/null 2>&1; then\n            return 0\n        fi\n        sleep 0.5\n    done\n    echo \"[PteroStack] ERROR: ${label} did not start listening on ${host}:${port}.\"\n    return 1\n}\n\n# ---------------------------------------------------------------------------\n# 1. MySQL (MariaDB)\n# ---------------------------------------------------------------------------\nMYSQL_SOCKET=\"$BASE_DIR/run/mysql.sock\"\nMYSQL_CONF=\"$BASE_DIR/my.cnf\"\nmkdir -p \"$BASE_DIR/data/mysql\" \"$BASE_DIR/run\" \"$BASE_DIR/data/redis\"\ncat > \"$MYSQL_CONF\" <<EOF\n[mysqld]\ndatadir=/home/container/.pterostack/data/mysql\nsocket=$MYSQL_SOCKET\npid-file=/home/container/.pterostack/run/mysql.pid\nport=$MYSQL_PORT\nbind-address=127.0.0.1\nskip-name-resolve\ncharacter-set-server=utf8mb4\ncollation-server=utf8mb4_unicode_ci\nmax_connections=50\ninnodb_buffer_pool_size=${POOL_MB}M\ninnodb_log_buffer_size=8M\ninnodb_file_per_table=1\ninnodb_flush_log_at_trx_commit=2\nskip-log-bin\nlocal_infile=0\nperformance_schema=OFF\nEOF\n\nif [ ! -d \"$BASE_DIR/data/mysql/mysql\" ]; then\n    echo \"[PteroStack] Initializing missing MariaDB data directory...\"\n    INIT_ARGS=()\n    [ \"$(id -u)\" = \"0\" ] && INIT_ARGS=(--user=root)\n    mariadb-install-db \"${INIT_ARGS[@]}\" --datadir=\"$BASE_DIR/data/mysql\" --auth-root-authentication-method=normal --skip-test-db >/dev/null\nfi\n\necho \"[PteroStack] Starting MariaDB on 127.0.0.1:${MYSQL_PORT}...\"\nmariadbd --defaults-file=\"$MYSQL_CONF\" &\nMYSQL_PID=$!\nPIDS+=(\"$MYSQL_PID\")\n\nMYSQL_READY=0\nfor _ in $(seq 1 120); do\n    if ! kill -0 \"$MYSQL_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: MariaDB exited before it became ready.\"\n        exit 1\n    fi\n    if mariadb-admin --protocol=socket --socket=\"$MYSQL_SOCKET\" -u root ping >/dev/null 2>&1; then\n        MYSQL_READY=1\n        break\n    fi\n    sleep 0.5\ndone\nif [ \"$MYSQL_READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: MariaDB did not become ready in time.\"\n    exit 1\nfi\n\nDB_PASS_SQL=\"${DB_PASS//\\\\/\\\\\\\\}\"\nDB_PASS_SQL=\"${DB_PASS_SQL//\\'/\\'\\'}\"\nmariadb --protocol=socket --socket=\"$MYSQL_SOCKET\" -u root <<SQL\nCREATE DATABASE IF NOT EXISTS \\`${DB_NAME}\\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\nCREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS_SQL}';\nALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS_SQL}';\nCREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS_SQL}';\nALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS_SQL}';\nGRANT ALL PRIVILEGES ON \\`${DB_NAME}\\`.* TO '${DB_USER}'@'127.0.0.1' WITH GRANT OPTION;\nGRANT ALL PRIVILEGES ON \\`${DB_NAME}\\`.* TO '${DB_USER}'@'localhost' WITH GRANT OPTION;\nFLUSH PRIVILEGES;\nSQL\n\n# ---------------------------------------------------------------------------\n# 2. Redis\n# ---------------------------------------------------------------------------\necho \"[PteroStack] Starting Redis on 127.0.0.1:${REDIS_PORT}...\"\n\"$BASE_DIR/bin/redis-server\" \\\n    --bind 127.0.0.1 \\\n    --port \"$REDIS_PORT\" \\\n    --dir \"$BASE_DIR/data/redis\" \\\n    --appendonly yes \\\n    --save 60 1 \\\n    --save 300 10 \\\n    --requirepass \"$REDIS_PASS\" \\\n    --protected-mode yes \\\n    --daemonize no \\\n    --databases 16 \\\n    --maxmemory \"${REDIS_MEM_MB}mb\" &\nREDIS_PID=$!\nPIDS+=(\"$REDIS_PID\")\n\nREDIS_READY=0\nfor _ in $(seq 1 120); do\n    if ! kill -0 \"$REDIS_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: Redis exited before it became ready.\"\n        exit 1\n    fi\n    if REDISCLI_AUTH=\"$REDIS_PASS\" \"$BASE_DIR/bin/redis-cli\" -h 127.0.0.1 -p \"$REDIS_PORT\" ping 2>/dev/null | grep -q '^PONG$'; then\n        REDIS_READY=1\n        break\n    fi\n    sleep 0.25\ndone\nif [ \"$REDIS_READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: Redis did not become ready in time.\"\n    exit 1\nfi\n\nexport DB_HOST=127.0.0.1\nexport DB_PORT=\"$MYSQL_PORT\"\nexport DB_DATABASE=\"$DB_NAME\"\nexport DB_USERNAME=\"$DB_USER\"\nexport DB_PASSWORD=\"$DB_PASS\"\nexport REDIS_HOST=127.0.0.1\nexport REDIS_PORT\nexport REDIS_PASSWORD=\"$REDIS_PASS\"\n\n# ---------------------------------------------------------------------------\n# 3. Python backend\n# ---------------------------------------------------------------------------\nif [ \"$STACK\" != \"laravel\" ] && [ -d /home/container/backend ]; then\n    PYTHON_BIN=\"$BASE_DIR/python/bin/python3\"\n    export PATH=\"$BASE_DIR/python/bin:$PATH\"\n    export PYTHONPATH=\"/home/container/backend/.pylib${PYTHONPATH:+:$PYTHONPATH}\"\n    export PYTHONUNBUFFERED=1\n\n    if [ -f /home/container/backend/requirements.txt ]; then\n        WANT_HASH=$(sha256sum /home/container/backend/requirements.txt | awk '{print $1}')\n        HAVE_HASH=\"\"\n        [ -f /home/container/backend/.pylib/.requirements.sha256 ] && HAVE_HASH=$(cat /home/container/backend/.pylib/.requirements.sha256 || true)\n        if [ \"$WANT_HASH\" != \"$HAVE_HASH\" ]; then\n            echo \"[PteroStack] Installing Python requirements...\"\n            mkdir -p /home/container/backend/.pylib\n            \"$PYTHON_BIN\" -m pip install --disable-pip-version-check --no-cache-dir --target /home/container/backend/.pylib -r /home/container/backend/requirements.txt\n            printf '%s' \"$WANT_HASH\" > /home/container/backend/.pylib/.requirements.sha256\n        fi\n    fi\n\n    if [ \"$STACK\" = \"python\" ]; then\n        PY_HOST=\"0.0.0.0\"\n        PY_LISTEN_PORT=\"$SERVER_PORT\"\n    else\n        PY_HOST=\"127.0.0.1\"\n        PY_LISTEN_PORT=\"$PY_PORT\"\n    fi\n    echo \"[PteroStack] Starting Python backend on ${PY_HOST}:${PY_LISTEN_PORT}...\"\n    if [ -n \"${PYTHON_START_COMMAND:-}\" ]; then\n        ( cd /home/container/backend && export PORT=\"$PY_LISTEN_PORT\" BACKEND_PORT=\"$PY_LISTEN_PORT\" && exec bash -c \"$PYTHON_START_COMMAND\" ) &\n    else\n        APP_MODULE=\"${PYTHON_APP:-main:app}\"\n        ( cd /home/container/backend && exec \"$PYTHON_BIN\" -m uvicorn \"$APP_MODULE\" \\\n            --host \"$PY_HOST\" \\\n            --port \"$PY_LISTEN_PORT\" \\\n            --workers \"${PYTHON_WORKERS:-1}\" \\\n            --proxy-headers \\\n            --forwarded-allow-ips='*' ) &\n    fi\n    PY_PID=$!\n    PIDS+=(\"$PY_PID\")\n    wait_port 127.0.0.1 \"$PY_LISTEN_PORT\" \"Python backend\" 240 || exit 1\nfi\n\n# ---------------------------------------------------------------------------\n# 4. Laravel (FrankenPHP)\n# ---------------------------------------------------------------------------\nif [ \"$STACK\" != \"python\" ]; then\n    set_env() {\n        local key=$1 value=$2 file=/home/container/.env formatted escaped\n        if [[ \"$value\" =~ ^[A-Za-z0-9_./:@,+=~-]*$ ]]; then\n            formatted=\"$value\"\n        else\n            value=${value//\\\\/\\\\\\\\}\n            value=${value//\\\"/\\\\\\\"}\n            value=${value//\\$/\\\\\\$}\n            formatted=\"\\\"${value}\\\"\"\n        fi\n        escaped=${formatted//\\\\/\\\\\\\\}\n        escaped=${escaped//&/\\\\&}\n        escaped=${escaped//|/\\\\|}\n        if grep -q \"^${key}=\" \"$file\" 2>/dev/null; then\n            sed -i \"s|^${key}=.*|${key}=${escaped}|\" \"$file\"\n        else\n            printf '%s=%s\\n' \"$key\" \"$formatted\" >> \"$file\"\n        fi\n    }\n\n    if [ -f /home/container/artisan ] || [ -f /home/container/composer.json ]; then\n        if [ ! -f /home/container/.env ]; then\n            if [ -f /home/container/.env.example ]; then\n                cp /home/container/.env.example /home/container/.env\n            else\n                : > /home/container/.env\n            fi\n        fi\n\n        set_env APP_NAME \"${APP_NAME:-Laravel}\"\n        set_env APP_ENV \"${APP_ENV:-production}\"\n        set_env APP_DEBUG \"${APP_DEBUG:-false}\"\n        set_env APP_URL \"${APP_URL:-http://localhost:${SERVER_PORT}}\"\n        set_env APP_KEY \"$APP_KEY_VALUE\"\n        set_env DB_CONNECTION mysql\n        set_env DB_HOST 127.0.0.1\n        set_env DB_PORT \"$MYSQL_PORT\"\n        set_env DB_DATABASE \"$DB_NAME\"\n        set_env DB_USERNAME \"$DB_USER\"\n        set_env DB_PASSWORD \"$DB_PASS\"\n        set_env REDIS_CLIENT phpredis\n        set_env REDIS_HOST 127.0.0.1\n        set_env REDIS_PORT \"$REDIS_PORT\"\n        set_env REDIS_PASSWORD \"$REDIS_PASS\"\n        set_env CACHE_STORE redis\n        set_env CACHE_DRIVER redis\n        set_env SESSION_DRIVER redis\n        set_env QUEUE_CONNECTION redis\n\n        # Egg variables are real environment variables and Laravel's Dotenv never\n        # overrides existing variables (even empty ones). Stop exporting every name\n        # that collides with the values just written to .env; the Python backend was\n        # already started with its copy of DB_*/REDIS_* above, and the shell keeps\n        # MYSQL_PORT/REDIS_PORT/PY_PORT for the Caddyfile and log lines below.\n        export -n APP_KEY APP_NAME APP_ENV APP_DEBUG APP_URL \\\n            DB_CONNECTION DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD \\\n            REDIS_CLIENT REDIS_HOST REDIS_PORT REDIS_PASSWORD \\\n            CACHE_STORE CACHE_DRIVER SESSION_DRIVER QUEUE_CONNECTION 2>/dev/null || true\n\n        if [ -f /home/container/artisan ] && [ -f /home/container/vendor/autoload.php ]; then\n            FRANKENPHP=\"$BASE_DIR/bin/frankenphp\"\n            rm -f /home/container/bootstrap/cache/config.php\n            echo \"[PteroStack] Preparing Laravel caches...\"\n            \"$FRANKENPHP\" php-cli /home/container/artisan package:discover --no-ansi >/dev/null 2>&1 || \\\n                echo \"[PteroStack] WARNING: artisan package:discover failed; check storage/logs/laravel.log.\"\n            if [ \"${AUTO_MIGRATE:-1}\" = \"1\" ]; then\n                echo \"[PteroStack] Running Laravel database migrations...\"\n                if ! \"$FRANKENPHP\" php-cli /home/container/artisan migrate --force --no-interaction --no-ansi; then\n                    echo \"[PteroStack] WARNING: Laravel migrations failed; the web server will still start.\"\n                fi\n            fi\n        fi\n    fi\n\n    CADDY=\"$BASE_DIR/Caddyfile\"\n    if [ \"$STACK\" = \"fullstack\" ]; then\n        cat > \"$CADDY\" <<'CADDYFILE'\n{\n\tauto_https off\n\tadmin off\n\tpersist_config off\n}\n\n:{$SERVER_PORT} {\n\tencode zstd gzip\n\n\t@python_api path /api /api/*\n\t@python_prefixed path /py /py/*\n\n\thandle @python_api {\n\t\treverse_proxy 127.0.0.1:{$PY_PORT}\n\t}\n\n\thandle @python_prefixed {\n\t\turi strip_prefix /py\n\t\treverse_proxy 127.0.0.1:{$PY_PORT}\n\t}\n\n\thandle {\n\t\troot * /home/container/public\n\t\tphp_server\n\t}\n}\nCADDYFILE\n    else\n        cat > \"$CADDY\" <<'CADDYFILE'\n{\n\tauto_https off\n\tadmin off\n\tpersist_config off\n}\n\n:{$SERVER_PORT} {\n\troot * /home/container/public\n\tencode zstd gzip\n\tphp_server\n}\nCADDYFILE\n    fi\n\n    echo \"[PteroStack] Starting Laravel with FrankenPHP on port ${SERVER_PORT}...\"\n    ( cd /home/container && exec \"$BASE_DIR/bin/frankenphp\" run --config \"$CADDY\" --adapter caddyfile ) &\n    WEB_PID=$!\n    PIDS+=(\"$WEB_PID\")\n    wait_port 127.0.0.1 \"$SERVER_PORT\" \"Laravel web app\" 200 || exit 1\nfi\n\nif [ \"$STACK\" = \"python\" ]; then\n    echo \"[PteroStack] Python web app is listening on port ${SERVER_PORT}.\"\n    echo \"[PteroStack] Services: MySQL 127.0.0.1:${MYSQL_PORT}, Redis 127.0.0.1:${REDIS_PORT}.\"\nelif [ \"$STACK\" = \"laravel\" ]; then\n    echo \"[PteroStack] Laravel web app is listening on port ${SERVER_PORT}.\"\n    echo \"[PteroStack] Services: MySQL 127.0.0.1:${MYSQL_PORT}, Redis 127.0.0.1:${REDIS_PORT}.\"\nelse\n    echo \"[PteroStack] Full-stack web app is listening on port ${SERVER_PORT}.\"\n    echo \"[PteroStack] Python backend is proxied at /api/* and /py/* (internal 127.0.0.1:${PY_PORT}).\"\n    echo \"[PteroStack] Services: MySQL 127.0.0.1:${MYSQL_PORT}, Redis 127.0.0.1:${REDIS_PORT}.\"\nfi\necho \"[PteroStack] READY\"\n\nwait -n \"${PIDS[@]}\"\nSTART_SCRIPT\n\nchmod 777 \"$SERVER_DIR\" \"$BASE_DIR\" \"$BASE_DIR/start.sh\" \"$BASE_DIR/data\" \"$BASE_DIR/data/mysql\" \"$BASE_DIR/data/redis\" \"$BASE_DIR/run\"\nif [ -f \"$SERVER_DIR/php.ini\" ]; then chmod 666 \"$SERVER_DIR/php.ini\"; fi\nif [ -f \"$SERVER_DIR/.env\" ]; then chmod 666 \"$SERVER_DIR/.env\"; fi\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type d -exec chmod 777 {} + 2>/dev/null || true\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type f -exec chmod a+rw {} + 2>/dev/null || true\nfind \"$BASE_DIR/data\" \"$BASE_DIR/run\" -type d -exec chmod 777 {} + 2>/dev/null || true\nfind \"$BASE_DIR/data\" -type f -exec chmod 666 {} + 2>/dev/null || true\nrm -rf \"$BASE_DIR/tmp\" || true\n\nlog \"Installation complete.\"\nlog \"Laravel: /home/container | Python backend: /home/container/backend | Data: /home/container/.pterostack/data\"\nlog \"Database: ${DB_NAME} (user ${DB_USER}) | Redis password is stored in .pterostack/secrets.env\"\n",
+            "container": "mariadb:11.4",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Stack",
+            "description": "fullstack = Laravel + Python API + MySQL + Redis; laravel = Laravel + MySQL + Redis; python = Python backend on the public port + MySQL + Redis.",
+            "env_variable": "STACK",
+            "default_value": "fullstack",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:fullstack,laravel,python",
+            "field_type": "text"
+        },
+        {
+            "name": "Laravel Git Repository",
+            "description": "Optional Laravel Git repository cloned into /home/container. Leave blank to create a fresh Laravel project with Composer.",
+            "env_variable": "LARAVEL_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Laravel Git Branch",
+            "description": "Optional branch or tag for LARAVEL_REPO.",
+            "env_variable": "LARAVEL_BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Python Git Repository",
+            "description": "Optional Python backend Git repository cloned into /backend. Leave blank for a starter FastAPI backend.",
+            "env_variable": "PYTHON_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Python Git Branch",
+            "description": "Optional branch or tag for PYTHON_REPO.",
+            "env_variable": "PYTHON_BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Python ASGI App Module",
+            "description": "Uvicorn import path for the Python backend (default: main:app, relative to /backend). Ignored when PYTHON_START_COMMAND is set.",
+            "env_variable": "PYTHON_APP",
+            "default_value": "main:app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Python Workers",
+            "description": "Number of uvicorn workers for the Python backend.",
+            "env_variable": "PYTHON_WORKERS",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:16",
+            "field_type": "text"
+        },
+        {
+            "name": "Python Custom Start Command",
+            "description": "Optional custom command run from /backend. $PORT/$BACKEND_PORT is the internal port in fullstack/laravel mode and $SERVER_PORT in python mode. Leave blank to run uvicorn automatically.",
+            "env_variable": "PYTHON_START_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Name",
+            "description": "MySQL database created automatically for the Laravel app and Python backend. Letters, digits, and underscores only.",
+            "env_variable": "MYSQL_DATABASE",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|regex:/^[A-Za-z0-9_]+$/|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database User",
+            "description": "MySQL user created automatically with full privileges on the database above.",
+            "env_variable": "MYSQL_USER",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|regex:/^[A-Za-z0-9_]+$/|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Password",
+            "description": "Password for the MySQL user. Leave blank to auto-generate one during installation; setting it here updates the password on the next start.",
+            "env_variable": "MYSQL_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Password",
+            "description": "Redis password. Leave blank to auto-generate one during installation; setting it here updates the password on the next start.",
+            "env_variable": "REDIS_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Application Name",
+            "description": "Laravel APP_NAME written to .env.",
+            "env_variable": "APP_NAME",
+            "default_value": "Full-Stack App",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Application Environment",
+            "description": "Laravel APP_ENV written to .env.",
+            "env_variable": "APP_ENV",
+            "default_value": "production",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Debug Mode",
+            "description": "Laravel APP_DEBUG written to .env. Keep false in production.",
+            "env_variable": "APP_DEBUG",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Application URL",
+            "description": "Laravel APP_URL. Leave blank to use http://localhost:<server-port>. Set your public domain or URL when using a reverse proxy.",
+            "env_variable": "APP_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Application Key",
+            "description": "Laravel APP_KEY. Leave blank to auto-generate and persist one during installation.",
+            "env_variable": "APP_KEY",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Migrate",
+            "description": "1 = run Laravel migrations automatically on server start. 0 = skip migrations.",
+            "env_variable": "AUTO_MIGRATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "1 = run git pull --ff-only for the Laravel and Python Git repositories on server start. 0 = disabled.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        }
+    ]
+}

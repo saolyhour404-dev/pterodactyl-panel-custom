@@ -26,6 +26,7 @@ enum EggSpecificTags: string
     case GarrysMod = 'garrysmod';
     case Fivem = 'fivem';
     case Voice = 'voice';
+    case WebApp = 'web-app';
 
     /**
      * Whether a slug is one of the built-in, decorated tags.
@@ -122,6 +123,7 @@ enum EggSpecificTags: string
             self::GarrysMod => ['color' => '#4B6F9C', 'name' => "Garry's Mod"],
             self::Fivem => ['color' => '#F40552', 'name' => 'FiveM'],
             self::Voice => ['color' => '#4C6EF5', 'name' => 'Voice Servers'],
+            self::WebApp => ['color' => '#0EA5E9', 'name' => 'Web Apps'],
         };
     }
 }

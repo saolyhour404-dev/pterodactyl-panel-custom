@@ -1,0 +1,62 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-19T00:00:00+00:00",
+    "name": "MySQL (MariaDB 11.4)",
+    "author": "saolyhour404-dev@users.noreply.github.com",
+    "description": "MySQL-compatible database server powered by MariaDB 11.4 LTS. Deploy it as a Pterodactyl server and connect to the node IP and primary allocation port with the database name, user, and password. Leave MYSQL_PASSWORD blank to auto-generate a strong password during installation, or set it later and restart to apply it.",
+    "features": null,
+    "docker_images": {
+        "MariaDB 11.4 (MySQL compatible)": "ghcr.io/parkervcp/yolks:mariadb_11.4"
+    },
+    "file_denylist": [],
+    "startup": "exec bash /home/container/.pterostack/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"[PteroStack] READY\"}",
+        "logs": "{}",
+        "stop": "^SIGTERM"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Pterodactyl web-app egg installer: MySQL (MariaDB 11.4)\nset -euo pipefail\n\nSERVER_DIR=\"/mnt/server\"\nBASE_DIR=\"$SERVER_DIR/.pterostack\"\n\nlog() { printf '[install] %s\\n' \"$*\"; }\n\ngen_secret() {\n    local value=\"\"\n    value=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 32 || true)\n    if [ -z \"$value\" ]; then\n        value=$(date +%s%N | sha256sum | cut -c1-32)\n    fi\n    printf '%s' \"$value\"\n}\n\nquote() { printf '%q' \"$1\"; }\n\nDB_NAME=\"${MYSQL_DATABASE:-app}\"\nDB_USER=\"${MYSQL_USER:-app}\"\nDB_PASS=\"${MYSQL_PASSWORD:-}\"\nif [ -z \"$DB_PASS\" ]; then\n    DB_PASS=$(gen_secret)\n    log \"No MYSQL_PASSWORD was supplied; generated a random password.\"\nfi\n\nlog \"Preparing directories...\"\nmkdir -p \"$SERVER_DIR\" \"$BASE_DIR\" \"$SERVER_DIR/.run\" \"$SERVER_DIR/.mysql\"\n\nlog \"Writing secrets and runtime configuration...\"\n{\n    printf 'SAVED_DB_NAME=%s\\n' \"$(quote \"$DB_NAME\")\"\n    printf 'SAVED_DB_USER=%s\\n' \"$(quote \"$DB_USER\")\"\n    printf 'SAVED_DB_PASSWORD=%s\\n' \"$(quote \"$DB_PASS\")\"\n} > \"$BASE_DIR/secrets.env\"\nchmod 666 \"$BASE_DIR/secrets.env\"\n\nif [ ! -d \"$SERVER_DIR/.mysql/mysql\" ]; then\n    log \"Initializing the MariaDB data directory...\"\n    mariadb-install-db \\\n        --user=root \\\n        --datadir=\"$SERVER_DIR/.mysql\" \\\n        --auth-root-authentication-method=normal \\\n        --skip-test-db >/dev/null\nelse\n    log \"Existing MariaDB data directory found; keeping it.\"\nfi\n\ncat > \"$BASE_DIR/start.sh\" <<'START_SCRIPT'\n#!/bin/bash\n# Pterodactyl web-app runtime: MySQL (MariaDB 11.4)\nset -Eeuo pipefail\n\ncd /home/container\nBASE_DIR=\"/home/container/.pterostack\"\n# shellcheck disable=SC1091\n[ -f \"$BASE_DIR/secrets.env\" ] && source \"$BASE_DIR/secrets.env\"\n\nDB_NAME=\"${MYSQL_DATABASE:-${SAVED_DB_NAME:-app}}\"\nDB_USER=\"${MYSQL_USER:-${SAVED_DB_USER:-app}}\"\nDB_PASS=\"${MYSQL_PASSWORD:-${SAVED_DB_PASSWORD:-}}\"\nif [ -z \"$DB_PASS\" ]; then\n    echo \"[PteroStack] ERROR: MYSQL_PASSWORD is empty and no saved password exists. Reinstall the server.\"\n    exit 1\nfi\n\nif ! [[ \"$DB_NAME\" =~ ^[A-Za-z0-9_]+$ ]]; then\n    echo \"[PteroStack] ERROR: MYSQL_DATABASE may only contain letters, digits, and underscores.\"\n    exit 1\nfi\nif ! [[ \"$DB_USER\" =~ ^[A-Za-z0-9_]+$ ]]; then\n    echo \"[PteroStack] ERROR: MYSQL_USER may only contain letters, digits, and underscores.\"\n    exit 1\nfi\n\nPORT=\"${SERVER_PORT:-3306}\"\nMEMORY_MB=\"${SERVER_MEMORY:-512}\"\nPOOL_MB=$(( MEMORY_MB / 4 ))\n[ \"$POOL_MB\" -lt 32 ] && POOL_MB=32\n[ \"$POOL_MB\" -gt 512 ] && POOL_MB=512\n\nmkdir -p /home/container/.run /home/container/.mysql\nSOCKET=\"/home/container/.run/mysql.sock\"\nPID_FILE=\"/home/container/.run/mysql.pid\"\nCONF=\"$BASE_DIR/my.cnf\"\n\ncat > \"$CONF\" <<EOF\n[mysqld]\ndatadir=/home/container/.mysql\nsocket=$SOCKET\npid-file=$PID_FILE\nport=$PORT\nbind-address=0.0.0.0\nskip-name-resolve\ncharacter-set-server=utf8mb4\ncollation-server=utf8mb4_unicode_ci\nmax_connections=100\ninnodb_buffer_pool_size=${POOL_MB}M\ninnodb_log_buffer_size=16M\ninnodb_file_per_table=1\ninnodb_flush_log_at_trx_commit=2\nskip-log-bin\nlocal_infile=0\nEOF\n\nif [ ! -d /home/container/.mysql/mysql ]; then\n    echo \"[PteroStack] MariaDB data directory is missing; initializing it now...\"\n    INIT_ARGS=()\n    [ \"$(id -u)\" = \"0\" ] && INIT_ARGS=(--user=root)\n    mariadb-install-db \"${INIT_ARGS[@]}\" --datadir=/home/container/.mysql --auth-root-authentication-method=normal --skip-test-db >/dev/null\nfi\n\nMYSQL_PID=\"\"\ncleanup() {\n    if [ -n \"$MYSQL_PID\" ] && kill -0 \"$MYSQL_PID\" 2>/dev/null; then\n        kill -TERM \"$MYSQL_PID\" 2>/dev/null || true\n        wait \"$MYSQL_PID\" 2>/dev/null || true\n    fi\n}\ntrap cleanup EXIT\ntrap 'exit 0' TERM INT\n\necho \"[PteroStack] Starting MariaDB on port ${PORT}...\"\nmariadbd --defaults-file=\"$CONF\" &\nMYSQL_PID=$!\n\nREADY=0\nfor _ in $(seq 1 120); do\n    if ! kill -0 \"$MYSQL_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: MariaDB exited before it became ready.\"\n        exit 1\n    fi\n    if mariadb-admin --protocol=socket --socket=\"$SOCKET\" -u root ping >/dev/null 2>&1; then\n        READY=1\n        break\n    fi\n    sleep 0.5\ndone\n\nif [ \"$READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: MariaDB did not become ready in time.\"\n    exit 1\nfi\n\nDB_PASS_SQL=\"${DB_PASS//\\\\/\\\\\\\\}\"\nDB_PASS_SQL=\"${DB_PASS_SQL//\\'/\\'\\'}\"\nmariadb --protocol=socket --socket=\"$SOCKET\" -u root <<SQL\nCREATE DATABASE IF NOT EXISTS \\`${DB_NAME}\\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\nCREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASS_SQL}';\nALTER USER '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASS_SQL}';\nCREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS_SQL}';\nALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS_SQL}';\nGRANT ALL PRIVILEGES ON \\`${DB_NAME}\\`.* TO '${DB_USER}'@'%' WITH GRANT OPTION;\nGRANT ALL PRIVILEGES ON \\`${DB_NAME}\\`.* TO '${DB_USER}'@'localhost' WITH GRANT OPTION;\nFLUSH PRIVILEGES;\nSQL\n\necho \"[PteroStack] MySQL (MariaDB) is ready on port ${PORT}.\"\necho \"[PteroStack] Database: ${DB_NAME} | User: ${DB_USER} | Host: <node-ip>:${PORT}\"\necho \"[PteroStack] READY\"\n\nwait \"$MYSQL_PID\"\nSTART_SCRIPT\n\nchmod 777 \"$BASE_DIR/start.sh\"\nchmod 777 \"$SERVER_DIR\" \"$BASE_DIR\" \"$SERVER_DIR/.run\" \"$SERVER_DIR/.mysql\"\nfind \"$SERVER_DIR/.mysql\" -type d -exec chmod 777 {} + 2>/dev/null || true\nfind \"$SERVER_DIR/.mysql\" -type f -exec chmod 666 {} + 2>/dev/null || true\n\nlog \"Installation complete. MySQL data lives in /home/container/.mysql and starts with the server.\"\n",
+            "container": "mariadb:11.4",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Database Name",
+            "description": "Database created automatically on startup. Letters, digits, and underscores only.",
+            "env_variable": "MYSQL_DATABASE",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|regex:/^[A-Za-z0-9_]+$/|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database User",
+            "description": "MySQL user created automatically with full privileges on the database above. Letters, digits, and underscores only.",
+            "env_variable": "MYSQL_USER",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|regex:/^[A-Za-z0-9_]+$/|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Password",
+            "description": "Password for the database user. Leave blank to auto-generate one during installation. Changing this value updates the user password on the next server start.",
+            "env_variable": "MYSQL_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        }
+    ]
+}

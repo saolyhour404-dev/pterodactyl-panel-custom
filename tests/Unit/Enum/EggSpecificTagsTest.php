@@ -10,6 +10,7 @@ use Pterodactyl\Tests\TestCase;
 uses(TestCase::class);
 test('is special', function () {
     expect(EggSpecificTags::isSpecial('minecraft'))->toBeTrue();
+    expect(EggSpecificTags::isSpecial('web-app'))->toBeTrue();
     expect(EggSpecificTags::isSpecial('Minecraft'))->toBeFalse();
     expect(EggSpecificTags::isSpecial('my-custom-tag'))->toBeFalse();
 });
@@ -24,6 +25,7 @@ test('try from slug matches the friendly name', function () {
     expect(EggSpecificTags::tryFromSlug('Source Engine'))->toBe(EggSpecificTags::Srcds);
     expect(EggSpecificTags::tryFromSlug('  source engine '))->toBe(EggSpecificTags::Srcds);
     expect(EggSpecificTags::tryFromSlug('Voice Servers'))->toBe(EggSpecificTags::Voice);
+    expect(EggSpecificTags::tryFromSlug('Web Apps'))->toBe(EggSpecificTags::WebApp);
     expect(EggSpecificTags::tryFromSlug('Minecraft: Bedrock'))->toBe(EggSpecificTags::Bedrock);
     expect(EggSpecificTags::tryFromSlug("Garry's Mod"))->toBe(EggSpecificTags::GarrysMod);
     // The slug still wins over any name, so canonical values are unaffected.
