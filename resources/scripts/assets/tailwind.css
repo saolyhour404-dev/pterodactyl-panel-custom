@@ -1,4 +1,5 @@
 @import '../../../packages/sdk/panel.css';
+@import '../../themes/cards.css';
 @source '../**/*.{ts,tsx}';
 
 /* Per-card appearance overrides from the dashboard game card customizer. */

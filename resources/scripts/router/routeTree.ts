@@ -283,6 +283,12 @@ const serverChildren = [
     }),
     createRoute({
         getParentRoute: () => serverRoute,
+        path: 'plugins',
+        staticData: { nav: { label: 'Plugins', icon: 'puzzle' } },
+        component: pageRoute('page.server.plugins'),
+    }),
+    createRoute({
+        getParentRoute: () => serverRoute,
         path: 'github',
         staticData: { nav: { label: 'GitHub', permission: 'file.*', icon: 'git-branch' } },
         beforeLoad: requireServerPermission('file.*'),

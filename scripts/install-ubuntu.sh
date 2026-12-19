@@ -1062,7 +1062,7 @@ cat <<EOF
  PHP version:           8.3
  Queue worker:          pteroq.service
  Scheduler:             /etc/cron.d/pterodactyl
- Web app eggs:          MySQL (MariaDB 11.4), Redis 7, Python, Laravel, Full-Stack Web App
+ Web app eggs:          MySQL, Redis, Python, Node.js, Laravel, PHP, Static, Go, Java, Full-Stack
  Credentials file:      $CREDENTIAL_FILE (root-only, chmod 600)
 ========================================================================
 
@@ -1085,7 +1085,7 @@ Next steps:
   4. SMTP mail is enabled in Admin -> Settings -> Mail. For Gmail, enter your 16-character App Password (docs/MAIL-CONFIGURATION.md).
   5. If a firewall is enabled, allow web traffic: sudo ufw allow 'Nginx Full'.
   6. Run the node command above on each new game-server VPS; see docs/INSTALL-NODE.md.
-  7. Deploy MySQL, Redis, Python, Laravel, or a full-stack web app from Admin -> Eggs; see docs/WEB-APP-DEPLOYMENT.md.
+  7. Deploy web apps, APIs, static sites, databases, Python, Node.js, Laravel, PHP, Go, Java, or a full-stack app from Admin -> Eggs; see docs/WEB-APP-DEPLOYMENT.md.
   8. Connect your selling website to the SSO delivery API using docs/SSO-DELIVERY.md (egg aliases: mysql, redis, python, laravel, fullstack).
 EOF
 

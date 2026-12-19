@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SdkServer } from '@/sdk';
-import { detectRuntime } from '@/themes/classic/views/server/toolkit/detect';
+import { detectRuntime } from '@/themes/classic/views/server/plugins/detect';
 import { createTestServer } from '@/views/fixtures';
 
 type ServerInput = Parameters<typeof createTestServer>[0] & {

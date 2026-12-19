@@ -1510,6 +1510,7 @@ the view's layers; a page's **engine slots** are rendered around it by the engin
 | `page.server.files.editor` | server | `FileEditorPageModel` |  |  | `server.files.editor.before` `server.files.editor.after` | file, new, loading, error |
 | `page.server.github` | server | `PageStatusModel` |  |  |  | default, loading, error |
 | `page.server.network` | server | `PageStatusModel` |  |  | `server.network.before` `server.network.after` | default, loading, error |
+| `page.server.plugins` | server | `ServerPluginsModel` |  |  |  | default, node, empty, readOnly |
 | `page.server.schedules` | server | `PageStatusModel` |  |  | `server.schedules.before` `server.schedules.after` | default, loading, error |
 | `page.server.schedules.detail` | server | `PageStatusModel` |  |  | `server.schedules.detail.before` `server.schedules.detail.after` | default, loading, error |
 | `page.server.settings` | server | `ServerSettingsPageModel` |  |  | `server.settings.before` `server.settings.after` | default |

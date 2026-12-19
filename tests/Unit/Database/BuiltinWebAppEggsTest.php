@@ -36,6 +36,10 @@ test('built-in web app eggs are valid importable definitions', function (string 
     'python' => ['egg-python-web-app.json', 'Python Web App', 'ghcr.io/pterodactyl/yolks:python_3.12'],
     'node' => ['egg-nodejs-web-app.json', 'Node.js Web App', 'ghcr.io/pterodactyl/yolks:nodejs_24'],
     'laravel' => ['egg-laravel-web-app.json', 'Laravel Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
+    'php' => ['egg-php-web-app.json', 'PHP Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
+    'static' => ['egg-static-web-app.json', 'Static Web App', 'ghcr.io/pterodactyl/yolks:nodejs_24'],
+    'go' => ['egg-go-web-app.json', 'Go Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
+    'java' => ['egg-java-web-app.json', 'Java Web App', 'ghcr.io/pterodactyl/yolks:java_21'],
     'fullstack' => ['egg-fullstack-web-app.json', 'Full-Stack Web App (MySQL + Redis + Python/Laravel)', 'ghcr.io/parkervcp/yolks:mariadb_11.4'],
 ]);
 
@@ -48,11 +52,15 @@ test('the web app directory only contains the built-in web app egg definitions',
 
     expect($files)->toBe([
         'egg-fullstack-web-app.json',
+        'egg-go-web-app.json',
+        'egg-java-web-app.json',
         'egg-laravel-web-app.json',
         'egg-mysql.json',
         'egg-nodejs-web-app.json',
+        'egg-php-web-app.json',
         'egg-python-web-app.json',
         'egg-redis.json',
+        'egg-static-web-app.json',
     ]);
 });
 
@@ -64,7 +72,7 @@ test('every SSO egg alias points at a built-in web app egg name', function (): v
     foreach (SsoController::EGG_ALIASES as $target) {
         expect($names)->toContain($target);
     }
-    foreach (['mysql', 'redis', 'python', 'node', 'laravel', 'fullstack'] as $alias) {
+    foreach (['mysql', 'redis', 'python', 'api', 'node', 'laravel', 'php', 'wordpress', 'static', 'site', 'go', 'golang', 'java', 'spring', 'fullstack', 'web'] as $alias) {
         expect(array_keys(SsoController::EGG_ALIASES))->toContain($alias);
     }
 });
@@ -120,3 +128,88 @@ test('the node web app egg installs npm dependencies, builds automatically, and 
         ->and($egg->scriptInstall)->toContain('PORT="${SERVER_PORT:-3000}"')
         ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
 });
+
+test('the php web app egg supports generic php projects, composer, and configurable limits', function (): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-php-web-app.json')));
+
+    $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
+
+    expect($variables['GIT_REPO']->defaultValue)->toBe('')
+        ->and($variables['WEB_ROOT']->defaultValue)->toBe('')
+        ->and($variables['PHP_MEMORY_LIMIT']->defaultValue)->toBe('256M')
+        ->and($variables['DB_HOST']->defaultValue)->toBe('127.0.0.1')
+        ->and($variables['REDIS_HOST']->defaultValue)->toBe('127.0.0.1')
+        ->and($egg->scriptInstall)->toContain('frankenphp-linux-${FP_ARCH}')
+        ->and($egg->scriptInstall)->toContain('composer-stable.phar')
+        ->and($egg->scriptInstall)->toContain('php_server')
+        ->and($egg->scriptInstall)->toContain('detect_web_root')
+        ->and($egg->scriptInstall)->toContain('creating a starter PHP application')
+        ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
+});
+
+test('the static web app egg supports builds, spa fallback, and web root detection', function (): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-static-web-app.json')));
+
+    $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
+
+    expect($variables['WEB_ROOT']->defaultValue)->toBe('')
+        ->and($variables['SPA_FALLBACK']->defaultValue)->toBe('1')
+        ->and($variables['NODE_ENV']->defaultValue)->toBe('production')
+        ->and($variables['INSTALL_COMMAND']->defaultValue)->toBe('')
+        ->and($variables['BUILD_COMMAND']->defaultValue)->toBe('')
+        ->and($egg->scriptInstall)->toContain('npm ci --include=dev')
+        ->and($egg->scriptInstall)->toContain('try_files {path} /index.html')
+        ->and($egg->scriptInstall)->toContain('detect_web_root')
+        ->and($egg->scriptInstall)->toContain('creating a starter static site')
+        ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
+});
+
+test('the go web app egg installs the go toolchain, builds sources, and exposes custom commands', function (): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-go-web-app.json')));
+
+    $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
+
+    expect($variables['GO_VERSION']->defaultValue)->toBe('1.27.5')
+        ->and($variables['BUILD_COMMAND']->defaultValue)->toBe('')
+        ->and($variables['START_COMMAND']->defaultValue)->toBe('')
+        ->and($variables['GIT_REPO']->defaultValue)->toBe('')
+        ->and($egg->scriptInstall)->toContain('go${GO_VERSION_RAW}.linux-${GO_ARCH}.tar.gz')
+        ->and($egg->scriptInstall)->toContain('go build -trimpath')
+        ->and($egg->scriptInstall)->toContain('creating a starter Go web application')
+        ->and($egg->scriptInstall)->toContain('start_console_bridge')
+        ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
+});
+
+test('the java web app egg builds plain java, maven, and gradle wrapper projects', function (): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-java-web-app.json')));
+
+    $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
+
+    expect($variables['APP_JAR']->defaultValue)->toBe('')
+        ->and($variables['MAIN_CLASS']->defaultValue)->toBe('')
+        ->and($variables['JAVA_OPTS']->defaultValue)->toBe('')
+        ->and($variables['BUILD_COMMAND']->defaultValue)->toBe('')
+        ->and($egg->scriptInstall)->toContain('cp -a "${MAVEN_HOME:-/usr/share/maven}" "$BASE_DIR/maven"')
+        ->and($egg->scriptInstall)->toContain('javac --add-modules jdk.httpserver')
+        ->and($egg->scriptInstall)->toContain('Gradle wrapper (./gradlew)')
+        ->and($egg->scriptInstall)->toContain('creating a starter Java web application')
+        ->and($egg->scriptInstall)->toContain('start_console_bridge')
+        ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
+});
+
+test('every web app runtime egg accepts console shell commands', function (string $file): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/'.$file)));
+
+    expect($egg->scriptInstall)
+        ->toContain('start_console_bridge')
+        ->toContain('[PteroStack] READY');
+})->with([
+    'python' => ['egg-python-web-app.json'],
+    'node' => ['egg-nodejs-web-app.json'],
+    'laravel' => ['egg-laravel-web-app.json'],
+    'php' => ['egg-php-web-app.json'],
+    'static' => ['egg-static-web-app.json'],
+    'go' => ['egg-go-web-app.json'],
+    'java' => ['egg-java-web-app.json'],
+    'fullstack' => ['egg-fullstack-web-app.json'],
+]);

@@ -1,0 +1,172 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-19T00:00:00+00:00",
+    "name": "Go Web App",
+    "author": "saolyhour404-dev@users.noreply.github.com",
+    "description": "Go 1.27 web application / API runtime. Supply a Git repository (GIT_REPO) or leave it blank to get a starter net/http app with /, /api/health, and /api/info. The Go toolchain is installed into .pterostack/go, the project is compiled into .pterostack/app/server, and it is rebuilt automatically when Go sources or go.mod change. Use BUILD_COMMAND for custom main packages or build flags and START_COMMAND for a custom run command. Point DB_* and REDIS_* at your MySQL and Redis servers.",
+    "features": null,
+    "docker_images": {
+        "Debian Bookworm (Go 1.27)": "ghcr.io/pterodactyl/yolks:debian_bookworm"
+    },
+    "file_denylist": [],
+    "startup": "exec bash /home/container/.pterostack/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"[PteroStack] READY\"}",
+        "logs": "{}",
+        "stop": "^SIGTERM"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Pterodactyl web-app egg installer: Go Web App\nset -euo pipefail\n\nSERVER_DIR=\"/mnt/server\"\nBASE_DIR=\"$SERVER_DIR/.pterostack\"\nGO_VERSION_RAW=\"${GO_VERSION:-1.27.5}\"\n\nlog() { printf '[install] %s\\n' \"$*\"; }\n\nif ! [[ \"$GO_VERSION_RAW\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n    echo \"[install] Invalid GO_VERSION '${GO_VERSION_RAW}'. Use a version like 1.27.5.\" >&2\n    exit 1\nfi\n\nif ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then\n    export DEBIAN_FRONTEND=noninteractive\n    apt-get update -qq\n    apt-get install -y -qq --no-install-recommends ca-certificates curl git tar >/dev/null\nfi\n\nmkdir -p \"$SERVER_DIR\" \"$BASE_DIR/tmp\" \"$BASE_DIR/app\" \"$BASE_DIR/cache/go-build\" \"$BASE_DIR/cache/go-mod\"\n\nARCH=$(uname -m)\ncase \"$ARCH\" in\n    x86_64|amd64) GO_ARCH=\"amd64\" ;;\n    aarch64|arm64) GO_ARCH=\"arm64\" ;;\n    *) echo \"[install] Unsupported architecture: $ARCH\" >&2; exit 1 ;;\nesac\n\nlog \"Downloading Go ${GO_VERSION_RAW} (${GO_ARCH})...\"\ncurl -fsSL --retry 3 --retry-delay 2 \\\n    \"https://go.dev/dl/go${GO_VERSION_RAW}.linux-${GO_ARCH}.tar.gz\" \\\n    -o \"$BASE_DIR/tmp/go.tar.gz\"\nrm -rf \"$BASE_DIR/go\" \"$BASE_DIR/tmp/go-extract\"\nmkdir -p \"$BASE_DIR/tmp/go-extract\"\ntar -xzf \"$BASE_DIR/tmp/go.tar.gz\" -C \"$BASE_DIR/tmp/go-extract\"\nmv \"$BASE_DIR/tmp/go-extract/go\" \"$BASE_DIR/go\"\nrm -rf \"$BASE_DIR/tmp/go-extract\" \"$BASE_DIR/tmp/go.tar.gz\"\n\"$BASE_DIR/go/bin/go\" version\n\nif [ -n \"${GIT_REPO:-}\" ]; then\n    log \"Cloning ${GIT_REPO}...\"\n    APP_TMP=\"$BASE_DIR/tmp/app-src\"\n    rm -rf \"$APP_TMP\"\n    if [ -n \"${GIT_BRANCH:-}\" ]; then\n        git clone --depth 1 --branch \"$GIT_BRANCH\" \"$GIT_REPO\" \"$APP_TMP\"\n    else\n        git clone --depth 1 \"$GIT_REPO\" \"$APP_TMP\"\n    fi\n    shopt -s dotglob nullglob\n    for entry in \"$APP_TMP\"/*; do\n        name=$(basename \"$entry\")\n        [ \"$name\" = \".pterostack\" ] && continue\n        rm -rf \"${SERVER_DIR:?}/$name\"\n        cp -a \"$entry\" \"$SERVER_DIR/\"\n    done\n    shopt -u dotglob nullglob\n    rm -rf \"$APP_TMP\"\nelse\n    if [ ! -f \"$SERVER_DIR/go.mod\" ] && [ ! -f \"$SERVER_DIR/main.go\" ]; then\n        log \"No GIT_REPO supplied; creating a starter Go web application...\"\n        cat > \"$SERVER_DIR/go.mod\" <<'GOMOD'\nmodule pterostack-go-app\n\ngo 1.24\nGOMOD\n        cat > \"$SERVER_DIR/main.go\" <<'GO'\npackage main\n\nimport (\n\t\"encoding/json\"\n\t\"fmt\"\n\t\"html\"\n\t\"log\"\n\t\"net/http\"\n\t\"os\"\n\t\"runtime\"\n\t\"time\"\n)\n\nfunc env(name, fallback string) string {\n\tif value := os.Getenv(name); value != \"\" {\n\t\treturn value\n\t}\n\treturn fallback\n}\n\nfunc envInt(name string, fallback int) int {\n\tvalue := env(name, \"\")\n\tif value == \"\" {\n\t\treturn fallback\n\t}\n\tparsed := 0\n\tfor _, ch := range value {\n\t\tif ch < '0' || ch > '9' {\n\t\t\treturn fallback\n\t\t}\n\t\tparsed = parsed*10 + int(ch-'0')\n\t}\n\treturn parsed\n}\n\nfunc writeJSON(w http.ResponseWriter, status int, payload any) {\n\tw.Header().Set(\"Content-Type\", \"application/json; charset=utf-8\")\n\tw.WriteHeader(status)\n\t_ = json.NewEncoder(w).Encode(payload)\n}\n\nfunc main() {\n\tport := env(\"PORT\", env(\"SERVER_PORT\", \"8080\"))\n\tmux := http.NewServeMux()\n\n\tmux.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.URL.Path != \"/\" {\n\t\t\twriteJSON(w, http.StatusNotFound, map[string]string{\"status\": \"error\", \"detail\": \"Not found\"})\n\t\t\treturn\n\t\t}\n\t\tw.Header().Set(\"Content-Type\", \"text/html; charset=utf-8\")\n\t\tfmt.Fprintf(w, `<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>PteroStack Go</title>\n<style>\nbody { font-family: system-ui, sans-serif; margin: 3rem; line-height: 1.5; }\ncode { background: #f2f2f2; padding: .15rem .35rem; border-radius: 4px; }\n</style>\n</head>\n<body>\n<h1>Go Web App is running</h1>\n<p>Runtime: <code>%s</code></p>\n<ul>\n<li><a href=\"/api/health\">/api/health</a></li>\n<li><a href=\"/api/info\">/api/info</a></li>\n</ul>\n<p>Edit <code>main.go</code> or deploy your own Go project with <code>GIT_REPO</code>.</p>\n</body>\n</html>`, html.EscapeString(runtime.Version()))\n\t})\n\n\tmux.HandleFunc(\"/api/health\", func(w http.ResponseWriter, r *http.Request) {\n\t\twriteJSON(w, http.StatusOK, map[string]any{\n\t\t\t\"status\":  \"ok\",\n\t\t\t\"service\": \"go-web-app\",\n\t\t\t\"time\":    time.Now().Unix(),\n\t\t})\n\t})\n\n\tmux.HandleFunc(\"/api/info\", func(w http.ResponseWriter, r *http.Request) {\n\t\twriteJSON(w, http.StatusOK, map[string]any{\n\t\t\t\"runtime\":   \"go\",\n\t\t\t\"go\":        runtime.Version(),\n\t\t\t\"platform\":  runtime.GOOS + \"/\" + runtime.GOARCH,\n\t\t\t\"framework\": \"net/http\",\n\t\t\t\"database\": map[string]any{\n\t\t\t\t\"host\":     env(\"DB_HOST\", \"127.0.0.1\"),\n\t\t\t\t\"port\":     envInt(\"DB_PORT\", 3306),\n\t\t\t\t\"database\": env(\"DB_DATABASE\", env(\"DB_NAME\", \"app\")),\n\t\t\t\t\"user\":     env(\"DB_USERNAME\", env(\"DB_USER\", \"app\")),\n\t\t\t},\n\t\t\t\"redis\": map[string]any{\n\t\t\t\t\"host\": env(\"REDIS_HOST\", \"127.0.0.1\"),\n\t\t\t\t\"port\": envInt(\"REDIS_PORT\", 6379),\n\t\t\t},\n\t\t})\n\t})\n\n\taddr := \"0.0.0.0:\" + port\n\tlog.Printf(\"[PteroStack] Starter Go web app listening on %s\", addr)\n\tif err := http.ListenAndServe(addr, mux); err != nil {\n\t\tlog.Fatal(err)\n\t}\n}\nGO\n        cat > \"$SERVER_DIR/README.md\" <<'MD'\n# Go Web App (PteroStack)\n\nThis starter Go web app was created by the Pterodactyl Go Web App egg.\n\n- `main.go` - starter net/http server (`/`, `/api/health`, `/api/info`)\n- `go.mod` - Go module definition\n- Built into `.pterostack/app/server` and started on the allocation port (`PORT`/`SERVER_PORT`)\n\nEdit these files from the Panel file manager or upload your own project. When `go.mod`,\n`go.sum`, or any `.go` file changes, the start script rebuilds the binary automatically.\nSet `BUILD_COMMAND` for a custom build (for example a `cmd/server` main package) and\n`START_COMMAND` for a custom run command. Set `GIT_REPO` and reinstall the server to deploy\nan existing Git repository instead.\nMD\n    else\n        log \"Existing Go project found; keeping user files.\"\n    fi\nfi\n\nexport PATH=\"$BASE_DIR/go/bin:$PATH\"\nexport GOCACHE=\"$BASE_DIR/cache/go-build\"\nexport GOMODCACHE=\"$BASE_DIR/cache/go-mod\"\nexport GOTOOLCHAIN=\"${GOTOOLCHAIN:-local}\"\n\ngo_source_hash() {\n    local dir=$1\n    {\n        ( cd \"$dir\" && find . -path ./.pterostack -prune -o -path ./.git -prune -o -path ./node_modules -prune -o -type f \\( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' -o -name 'go.work' -o -name 'go.work.sum' \\) -print | LC_ALL=C sort | while IFS= read -r file; do sha256sum \"$file\"; done )\n        printf '%s\\n' \"build=${BUILD_COMMAND:-}\" \"start=${START_COMMAND:-}\"\n    } | sha256sum | awk '{print $1}'\n}\n\nlog \"Building Go application...\"\ncd \"$SERVER_DIR\"\nif [ -n \"${BUILD_COMMAND:-}\" ]; then\n    log \"Running custom build command...\"\n    bash -c \"$BUILD_COMMAND\"\nelse\n    if ! \"$BASE_DIR/go/bin/go\" build -trimpath -ldflags=\"-s -w\" -o \"$BASE_DIR/app/server\" .; then\n        echo \"[install] Default go build failed. If your main package is not at the repository root, set BUILD_COMMAND (for example: go build -o .pterostack/app/server ./cmd/server).\" >&2\n        exit 1\n    fi\nfi\nchmod +x \"$BASE_DIR/app/server\" 2>/dev/null || true\ngo_source_hash \"$SERVER_DIR\" > \"$BASE_DIR/go-src.sha256\"\nchmod 666 \"$BASE_DIR/go-src.sha256\"\n\ncat > \"$BASE_DIR/start.sh\" <<'START_SCRIPT'\n#!/bin/bash\n# Pterodactyl web-app runtime: Go Web App\nset -Eeuo pipefail\n\ncd /home/container\nBASE_DIR=\"/home/container/.pterostack\"\nPORT=\"${SERVER_PORT:-8080}\"\nexport PORT SERVER_PORT=\"$PORT\"\nexport HOST=\"${HOST:-0.0.0.0}\"\nexport PATH=\"$BASE_DIR/go/bin:$PATH\"\nexport GOCACHE=\"$BASE_DIR/cache/go-build\"\nexport GOMODCACHE=\"$BASE_DIR/cache/go-mod\"\nexport GOTOOLCHAIN=\"${GOTOOLCHAIN:-local}\"\nexport DB_HOST=\"${DB_HOST:-127.0.0.1}\"\nexport DB_PORT=\"${DB_PORT:-3306}\"\nexport DB_DATABASE=\"${DB_DATABASE:-app}\"\nexport DB_NAME=\"${DB_NAME:-$DB_DATABASE}\"\nexport DB_USERNAME=\"${DB_USERNAME:-app}\"\nexport DB_USER=\"${DB_USER:-$DB_USERNAME}\"\nexport DB_PASSWORD=\"${DB_PASSWORD:-}\"\nexport REDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nexport REDIS_PORT=\"${REDIS_PORT:-6379}\"\nexport REDIS_PASSWORD=\"${REDIS_PASSWORD:-}\"\n\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ] && [ -d /home/container/.git ] && [ -n \"${GIT_REPO:-}\" ]; then\n    echo \"[PteroStack] Pulling latest application code...\"\n    git -C /home/container pull --ff-only || echo \"[PteroStack] WARNING: git pull failed; continuing with the current files.\"\nfi\n\ngo_source_hash() {\n    {\n        ( cd /home/container && find . -path ./.pterostack -prune -o -path ./.git -prune -o -path ./node_modules -prune -o -type f \\( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' -o -name 'go.work' -o -name 'go.work.sum' \\) -print | LC_ALL=C sort | while IFS= read -r file; do sha256sum \"$file\"; done )\n        printf '%s\\n' \"build=${BUILD_COMMAND:-}\" \"start=${START_COMMAND:-}\"\n    } | sha256sum | awk '{print $1}'\n}\n\nWANT_HASH=$(go_source_hash)\nHAVE_HASH=\"\"\n[ -f \"$BASE_DIR/go-src.sha256\" ] && HAVE_HASH=$(cat \"$BASE_DIR/go-src.sha256\" 2>/dev/null || true)\nif [ \"$WANT_HASH\" != \"$HAVE_HASH\" ] || [ ! -x \"$BASE_DIR/app/server\" ]; then\n    echo \"[PteroStack] Building Go application...\"\n    mkdir -p \"$BASE_DIR/app\" \"$BASE_DIR/cache/go-build\" \"$BASE_DIR/cache/go-mod\"\n    if [ -n \"${BUILD_COMMAND:-}\" ]; then\n        if ! ( cd /home/container && bash -c \"$BUILD_COMMAND\" ); then\n            echo \"[PteroStack] ERROR: BUILD_COMMAND failed.\"\n            exit 1\n        fi\n    else\n        if ! ( cd /home/container && go build -trimpath -ldflags=\"-s -w\" -o \"$BASE_DIR/app/server\" . ); then\n            echo \"[PteroStack] ERROR: go build failed. Set BUILD_COMMAND (for example: go build -o .pterostack/app/server ./cmd/server).\"\n            exit 1\n        fi\n    fi\n    chmod +x \"$BASE_DIR/app/server\" 2>/dev/null || true\n    go_source_hash > \"$BASE_DIR/go-src.sha256\" || true\nfi\n\nCONSOLE_PID=\"\"\nstart_console_bridge() {\n    exec 3<&0 || return 0\n    (\n        while IFS= read -r CONSOLE_LINE <&3 || [ -n \"${CONSOLE_LINE:-}\" ]; do\n            CONSOLE_LINE=\"${CONSOLE_LINE%$'\\r'}\"\n            [ -z \"$CONSOLE_LINE\" ] && continue\n            printf '[PteroStack] $ %s\\n' \"$CONSOLE_LINE\"\n            ( cd /home/container && bash -c \"$CONSOLE_LINE\" ) || printf '[PteroStack] Command exited with status %s\\n' \"$?\"\n        done\n    ) &\n    CONSOLE_PID=$!\n    echo \"[PteroStack] Console shell ready: type a command (for example: ls) and press Enter.\"\n}\n\nAPP_PID=\"\"\ncleanup() {\n    if [ -n \"${CONSOLE_PID:-}\" ] && kill -0 \"$CONSOLE_PID\" 2>/dev/null; then\n        kill -TERM \"$CONSOLE_PID\" 2>/dev/null || true\n    fi\n    if [ -n \"$APP_PID\" ] && kill -0 \"$APP_PID\" 2>/dev/null; then\n        kill -TERM \"$APP_PID\" 2>/dev/null || true\n        for _ in $(seq 1 40); do\n            kill -0 \"$APP_PID\" 2>/dev/null || break\n            sleep 0.25\n        done\n        kill -KILL \"$APP_PID\" 2>/dev/null || true\n        wait \"$APP_PID\" 2>/dev/null || true\n    fi\n}\ntrap cleanup EXIT\ntrap 'exit 0' TERM INT\n\necho \"[PteroStack] Starting Go web app on port ${PORT}...\"\nif [ -n \"${START_COMMAND:-}\" ]; then\n    echo \"[PteroStack] Custom start command: ${START_COMMAND}\"\n    bash -c \"$START_COMMAND\" &\nelse\n    if [ ! -x \"$BASE_DIR/app/server\" ]; then\n        echo \"[PteroStack] ERROR: No compiled Go binary found at .pterostack/app/server. Set BUILD_COMMAND to build it or set START_COMMAND.\"\n        exit 1\n    fi\n    \"$BASE_DIR/app/server\" &\nfi\nAPP_PID=$!\n\nREADY=0\nfor _ in $(seq 1 240); do\n    if ! kill -0 \"$APP_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: The application exited before opening port ${PORT}.\"\n        wait \"$APP_PID\" || true\n        exit 1\n    fi\n    if (echo >/dev/tcp/127.0.0.1/\"$PORT\") >/dev/null 2>&1; then\n        READY=1\n        break\n    fi\n    sleep 0.5\ndone\n\nif [ \"$READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: The application did not start listening on port ${PORT} in time.\"\n    exit 1\nfi\n\nstart_console_bridge\necho \"[PteroStack] Go web app is listening on port ${PORT}.\"\necho \"[PteroStack] READY\"\n\nwait \"$APP_PID\"\nSTART_SCRIPT\n\nrm -rf \"$BASE_DIR/tmp\" || true\nchmod 777 \"$SERVER_DIR\" \"$BASE_DIR\" \"$BASE_DIR/start.sh\" \"$BASE_DIR/app\" \"$BASE_DIR/cache\" \"$BASE_DIR/cache/go-build\" \"$BASE_DIR/cache/go-mod\"\nif [ -f \"$BASE_DIR/go-src.sha256\" ]; then chmod 666 \"$BASE_DIR/go-src.sha256\"; fi\nif [ -f \"$BASE_DIR/app/server\" ]; then chmod 777 \"$BASE_DIR/app/server\"; fi\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type d -exec chmod 777 {} + 2>/dev/null || true\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type f -exec chmod a+rw {} + 2>/dev/null || true\nchmod -R a+rwX \"$BASE_DIR/app\" \"$BASE_DIR/cache\" 2>/dev/null || true\n\nlog \"Installation complete. Go project files are in /home/container; the Go toolchain is in /home/container/.pterostack/go.\"\n",
+            "container": "ghcr.io/pterodactyl/installers:debian_bookworm",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git Repository",
+            "description": "Optional HTTPS Git repository to clone into /home/container (for example https://github.com/you/go-api). Leave blank to use the starter Go app.",
+            "env_variable": "GIT_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Branch",
+            "description": "Optional branch or tag to clone from GIT_REPO. Leave blank for the default branch.",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "1 = run git pull --ff-only on server start when deployed from GIT_REPO. 0 = disabled.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Go Version",
+            "description": "Go toolchain version downloaded from go.dev during installation (for example 1.27.5). Reinstall the server to change it.",
+            "env_variable": "GO_VERSION",
+            "default_value": "1.27.5",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:20",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Build Command",
+            "description": "Optional command run from /home/container instead of the default go build -o .pterostack/app/server . (for example go build -o .pterostack/app/server ./cmd/server).",
+            "env_variable": "BUILD_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Start Command",
+            "description": "Optional command run from /home/container instead of executing .pterostack/app/server. PORT and SERVER_PORT are set to the allocation port.",
+            "env_variable": "START_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Host",
+            "description": "MySQL host exposed to your app as DB_HOST. Use your MySQL server node IP or hostname.",
+            "env_variable": "DB_HOST",
+            "default_value": "127.0.0.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Port",
+            "description": "MySQL port exposed to your app as DB_PORT (the MySQL server allocation port).",
+            "env_variable": "DB_PORT",
+            "default_value": "3306",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Name",
+            "description": "Database name exposed as DB_DATABASE (and DB_NAME).",
+            "env_variable": "DB_DATABASE",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database User",
+            "description": "Database user exposed as DB_USERNAME (and DB_USER).",
+            "env_variable": "DB_USERNAME",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Password",
+            "description": "Database password exposed as DB_PASSWORD.",
+            "env_variable": "DB_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Host",
+            "description": "Redis host exposed to your app as REDIS_HOST.",
+            "env_variable": "REDIS_HOST",
+            "default_value": "127.0.0.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Port",
+            "description": "Redis port exposed to your app as REDIS_PORT (the Redis server allocation port).",
+            "env_variable": "REDIS_PORT",
+            "default_value": "6379",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Password",
+            "description": "Redis password exposed as REDIS_PASSWORD.",
+            "env_variable": "REDIS_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        }
+    ]
+}

@@ -2,13 +2,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { AxiosResponse } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { http } from '@/sdk';
-import { addonsForFamily, RUNTIME_ADDONS } from '@/themes/classic/views/server/toolkit/catalog';
-import { detectRuntime } from '@/themes/classic/views/server/toolkit/detect';
-import ModpackInstaller from '@/themes/classic/views/server/toolkit/ModpackInstaller';
-import ModrinthBrowser, { installModrinthProject } from '@/themes/classic/views/server/toolkit/ModrinthBrowser';
-import RuntimeAddons from '@/themes/classic/views/server/toolkit/RuntimeAddons';
-import ServerToolkit from '@/themes/classic/views/server/toolkit/ServerToolkit';
+import { http, type ServerPluginsModel } from '@/sdk';
+import { renderView } from '@/sdk/testing';
+import { addonsForFamily, RUNTIME_ADDONS } from '@/themes/classic/views/server/plugins/catalog';
+import { detectRuntime } from '@/themes/classic/views/server/plugins/detect';
+import ModpackInstaller from '@/themes/classic/views/server/plugins/ModpackInstaller';
+import ModrinthBrowser, { installModrinthProject } from '@/themes/classic/views/server/plugins/ModrinthBrowser';
+import PluginsPanel from '@/themes/classic/views/server/plugins/PluginsPanel';
+import RuntimeAddons from '@/themes/classic/views/server/plugins/RuntimeAddons';
 import { createTestServer } from '@/views/fixtures';
 
 const uuid = '11111111-1111-4111-8111-111111111111';
@@ -135,7 +136,7 @@ describe('Modrinth installs through Wings', () => {
     });
 });
 
-describe('toolkit interface', () => {
+describe('plugins interface', () => {
     it('searches Modrinth, installs a plugin and marks it installed', async () => {
         const fetcher = vi.fn(async (input: RequestInfo | URL) => {
             const url = String(input);
@@ -231,19 +232,32 @@ describe('toolkit interface', () => {
         expect(onInstalled).toHaveBeenCalledOnce();
     });
 
-    it('shows the detected runtime in the collapsed toolkit card', () => {
-        render(<ServerToolkit server={createTestServer({ eggTags: ['minecraft', 'paper'] })} />);
+    it('shows the detected runtime on the Plugins page', () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ hits: [] })));
+        const view = renderView('page.server.plugins', { fixture: 'default' });
 
-        expect(screen.getByRole('heading', { name: 'Server toolkit' })).toBeVisible();
-        expect(screen.getByText(/Minecraft · Paper/)).toBeVisible();
-        expect(screen.getByRole('button', { name: 'Open toolkit' })).toHaveAttribute('aria-expanded', 'false');
+        try {
+            expect(screen.getByRole('heading', { name: 'Plugins' })).toBeVisible();
+            expect(screen.getByText(/Minecraft · Paper/)).toBeVisible();
+            expect(screen.getByRole('tab', { name: 'Plugins' })).toHaveAttribute('aria-selected', 'true');
+        } finally {
+            view.unmount();
+        }
     });
 
     it('shows a Java application as Java rather than Minecraft', () => {
-        render(<ServerToolkit server={createTestServer({ eggTags: ['java'] })} />);
+        const model: ServerPluginsModel = {
+            server: createTestServer({ eggTags: ['java'] }),
+            fileNames: [],
+            scanning: false,
+            readError: false,
+            refreshFiles: () => {},
+        };
+
+        render(<PluginsPanel model={model} />);
 
         expect(screen.getByText('Java')).toBeVisible();
-        expect(screen.queryByText(/Minecraft/)).toBeNull();
+        expect(screen.queryByText(/^Minecraft ·/)).toBeNull();
     });
 });
 

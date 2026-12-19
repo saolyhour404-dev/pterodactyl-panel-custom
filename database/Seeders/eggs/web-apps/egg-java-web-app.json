@@ -1,0 +1,192 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-19T00:00:00+00:00",
+    "name": "Java Web App",
+    "author": "saolyhour404-dev@users.noreply.github.com",
+    "description": "Java 21 web application / API runtime (JDK 21). Supply a Git repository (GIT_REPO) or leave it blank to get a starter JDK HttpServer app with /, /api/health, and /api/info. Plain Java sources, Maven (pom.xml, ./mvnw), and Gradle wrapper (./gradlew) projects are built automatically into .pterostack/app/server.jar and rebuilt when sources change. Use BUILD_COMMAND / START_COMMAND for custom pipelines, APP_JAR for a prebuilt jar path, MAIN_CLASS for plain Java projects, and JAVA_OPTS for JVM flags. Point DB_* and REDIS_* at your MySQL and Redis servers.",
+    "features": null,
+    "docker_images": {
+        "Java 21 (JDK)": "ghcr.io/pterodactyl/yolks:java_21"
+    },
+    "file_denylist": [],
+    "startup": "exec bash /home/container/.pterostack/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"[PteroStack] READY\"}",
+        "logs": "{}",
+        "stop": "^SIGTERM"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Pterodactyl web-app egg installer: Java Web App\nset -euo pipefail\n\nSERVER_DIR=\"/mnt/server\"\nBASE_DIR=\"$SERVER_DIR/.pterostack\"\n\nlog() { printf '[install] %s\\n' \"$*\"; }\n\nif ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v javac >/dev/null 2>&1; then\n    export DEBIAN_FRONTEND=noninteractive\n    apt-get update -qq\n    apt-get install -y -qq --no-install-recommends ca-certificates curl git >/dev/null\nfi\n\nmkdir -p \"$SERVER_DIR\" \"$BASE_DIR/tmp\" \"$BASE_DIR/app\" \"$BASE_DIR/m2\"\n\nif [ -x \"${MAVEN_HOME:-/usr/share/maven}/bin/mvn\" ]; then\n    log \"Copying Maven into the runtime tools directory...\"\n    rm -rf \"$BASE_DIR/maven\"\n    cp -a \"${MAVEN_HOME:-/usr/share/maven}\" \"$BASE_DIR/maven\"\nelse\n    log \"Maven was not found in the installer image; Maven projects can use ./mvnw or BUILD_COMMAND.\"\nfi\n\nif [ -n \"${GIT_REPO:-}\" ]; then\n    log \"Cloning ${GIT_REPO}...\"\n    APP_TMP=\"$BASE_DIR/tmp/app-src\"\n    rm -rf \"$APP_TMP\"\n    if [ -n \"${GIT_BRANCH:-}\" ]; then\n        git clone --depth 1 --branch \"$GIT_BRANCH\" \"$GIT_REPO\" \"$APP_TMP\"\n    else\n        git clone --depth 1 \"$GIT_REPO\" \"$APP_TMP\"\n    fi\n    shopt -s dotglob nullglob\n    for entry in \"$APP_TMP\"/*; do\n        name=$(basename \"$entry\")\n        [ \"$name\" = \".pterostack\" ] && continue\n        rm -rf \"${SERVER_DIR:?}/$name\"\n        cp -a \"$entry\" \"$SERVER_DIR/\"\n    done\n    shopt -u dotglob nullglob\n    rm -rf \"$APP_TMP\"\nelse\n    if [ ! -f \"$SERVER_DIR/pom.xml\" ] && [ ! -f \"$SERVER_DIR/build.gradle\" ] && [ ! -f \"$SERVER_DIR/build.gradle.kts\" ] && [ ! -f \"$SERVER_DIR/src/Main.java\" ] && [ ! -f \"$SERVER_DIR/Main.java\" ]; then\n        log \"No GIT_REPO supplied; creating a starter Java web application...\"\n        mkdir -p \"$SERVER_DIR/src\"\n        cat > \"$SERVER_DIR/src/Main.java\" <<'JAVA'\nimport com.sun.net.httpserver.HttpExchange;\nimport com.sun.net.httpserver.HttpServer;\n\nimport java.io.IOException;\nimport java.io.OutputStream;\nimport java.net.InetSocketAddress;\nimport java.nio.charset.StandardCharsets;\nimport java.time.Instant;\nimport java.util.concurrent.Executors;\n\npublic class Main {\n    private static String env(String name, String fallback) {\n        String value = System.getenv(name);\n        return (value == null || value.isEmpty()) ? fallback : value;\n    }\n\n    private static int envInt(String name, int fallback) {\n        try {\n            return Integer.parseInt(env(name, String.valueOf(fallback)));\n        } catch (NumberFormatException ignored) {\n            return fallback;\n        }\n    }\n\n    private static String json(String value) {\n        if (value == null) {\n            return \"\";\n        }\n        return value.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\").replace(\"\\n\", \"\\\\n\").replace(\"\\r\", \"\\\\r\");\n    }\n\n    private static void send(HttpExchange exchange, int status, String contentType, String body) throws IOException {\n        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);\n        exchange.getResponseHeaders().set(\"Content-Type\", contentType);\n        exchange.sendResponseHeaders(status, bytes.length);\n        try (OutputStream output = exchange.getResponseBody()) {\n            output.write(bytes);\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        int port = envInt(\"PORT\", envInt(\"SERVER_PORT\", 8080));\n        HttpServer server = HttpServer.create(new InetSocketAddress(\"0.0.0.0\", port), 0);\n        server.createContext(\"/\", exchange -> {\n            String path = exchange.getRequestURI().getPath();\n            if (path == null || path.isEmpty()) {\n                path = \"/\";\n            }\n            if (\"/api/health\".equals(path)) {\n                send(exchange, 200, \"application/json; charset=utf-8\",\n                    \"{\\\"status\\\":\\\"ok\\\",\\\"service\\\":\\\"java-web-app\\\",\\\"time\\\":\" + Instant.now().getEpochSecond() + \"}\");\n                return;\n            }\n            if (\"/api/info\".equals(path)) {\n                String body = \"{\"\n                    + \"\\\"runtime\\\":\\\"java\\\",\"\n                    + \"\\\"java\\\":\\\"\" + json(System.getProperty(\"java.version\")) + \"\\\",\"\n                    + \"\\\"vendor\\\":\\\"\" + json(System.getProperty(\"java.vendor\")) + \"\\\",\"\n                    + \"\\\"os\\\":\\\"\" + json(System.getProperty(\"os.name\") + \" \" + System.getProperty(\"os.arch\")) + \"\\\",\"\n                    + \"\\\"framework\\\":\\\"jdk.httpserver\\\",\"\n                    + \"\\\"database\\\":{\\\"host\\\":\\\"\" + json(env(\"DB_HOST\", \"127.0.0.1\"))\n                    + \"\\\",\\\"port\\\":\" + envInt(\"DB_PORT\", 3306)\n                    + \",\\\"database\\\":\\\"\" + json(env(\"DB_DATABASE\", env(\"DB_NAME\", \"app\")))\n                    + \"\\\",\\\"user\\\":\\\"\" + json(env(\"DB_USERNAME\", env(\"DB_USER\", \"app\"))) + \"\\\"},\"\n                    + \"\\\"redis\\\":{\\\"host\\\":\\\"\" + json(env(\"REDIS_HOST\", \"127.0.0.1\"))\n                    + \"\\\",\\\"port\\\":\" + envInt(\"REDIS_PORT\", 6379) + \"}\"\n                    + \"}\";\n                send(exchange, 200, \"application/json; charset=utf-8\", body);\n                return;\n            }\n            if (!\"/\".equals(path)) {\n                send(exchange, 404, \"application/json; charset=utf-8\", \"{\\\"status\\\":\\\"error\\\",\\\"detail\\\":\\\"Not found\\\"}\");\n                return;\n            }\n            String html = \"<!doctype html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"utf-8\\\">\\n\"\n                + \"<meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1\\\">\\n\"\n                + \"<title>PteroStack Java</title>\\n<style>body { font-family: system-ui, sans-serif; margin: 3rem; line-height: 1.5; }\"\n                + \" code { background: #f2f2f2; padding: .15rem .35rem; border-radius: 4px; }</style>\\n</head>\\n<body>\\n\"\n                + \"<h1>Java Web App is running</h1>\\n<p>Runtime: <code>Java \" + json(System.getProperty(\"java.version\")) + \"</code></p>\\n\"\n                + \"<ul>\\n<li><a href=\\\"/api/health\\\">/api/health</a></li>\\n<li><a href=\\\"/api/info\\\">/api/info</a></li>\\n</ul>\\n\"\n                + \"<p>Edit <code>src/Main.java</code> or deploy your own Java project with <code>GIT_REPO</code>.</p>\\n</body>\\n</html>\";\n            send(exchange, 200, \"text/html; charset=utf-8\", html);\n        });\n        server.setExecutor(Executors.newCachedThreadPool());\n        server.start();\n        System.out.println(\"[PteroStack] Starter Java web app listening on port \" + port);\n    }\n}\nJAVA\n        cat > \"$SERVER_DIR/README.md\" <<'MD'\n# Java Web App (PteroStack)\n\nThis starter Java web app was created by the Pterodactyl Java Web App egg.\n\n- `src/Main.java` - starter JDK `com.sun.net.httpserver` server (`/`, `/api/health`, `/api/info`)\n- Plain Java and Maven (`pom.xml`) projects are built automatically into `.pterostack/app/server.jar`\n- Gradle projects are supported through the committed Gradle wrapper (`./gradlew`)\n- Override the build with `BUILD_COMMAND` and the run command with `START_COMMAND`\n- `JAVA_OPTS` adds JVM options (for example `-Xms128m -Xmx512m`)\n\nWhen Java sources, `pom.xml`, or Gradle files change, the start script rebuilds the jar\nautomatically. Set `GIT_REPO` and reinstall the server to deploy an existing Git repository.\nMD\n    else\n        log \"Existing Java project found; keeping user files.\"\n    fi\nfi\n\nexport MAVEN_OPTS=\"${MAVEN_OPTS:-} -Dmaven.repo.local=$BASE_DIR/m2\"\n\njava_source_hash() {\n    local dir=$1\n    {\n        ( cd \"$dir\" && find . -path ./.pterostack -prune -o -path ./.git -prune -o -path ./target -prune -o -path ./build -prune -o -type f \\( -name '*.java' -o -name '*.kt' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' -o -name 'gradle-wrapper.properties' \\) -print | LC_ALL=C sort | while IFS= read -r file; do sha256sum \"$file\"; done )\n        printf '%s\\n' \"build=${BUILD_COMMAND:-}\" \"start=${START_COMMAND:-}\" \"main=${MAIN_CLASS:-}\"\n    } | sha256sum | awk '{print $1}'\n}\n\nbuild_java_app() {\n    local dir=$1\n    local work=$2\n    cd \"$dir\"\n    mkdir -p \"$work/app\"\n    if [ -n \"${BUILD_COMMAND:-}\" ]; then\n        log \"Running custom build command...\"\n        bash -c \"$BUILD_COMMAND\"\n        return 0\n    fi\n    if [ -f pom.xml ]; then\n        local mvn=\"\"\n        if [ -x \"${work}/maven/bin/mvn\" ]; then\n            mvn=\"${work}/maven/bin/mvn\"\n        elif [ -x ./mvnw ]; then\n            mvn=\"./mvnw\"\n        elif command -v mvn >/dev/null 2>&1; then\n            mvn=\"mvn\"\n        fi\n        if [ -z \"$mvn\" ]; then\n            echo \"Maven is not available. Commit the Maven wrapper (./mvnw) or set BUILD_COMMAND.\" >&2\n            return 1\n        fi\n        log \"Building Maven project...\"\n        \"$mvn\" -q -B -DskipTests -Dmaven.repo.local=\"${work}/m2\" package\n        local jar\n        jar=$(find target -maxdepth 2 -type f -name '*.jar' ! -name '*.original' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort | head -n 1 || true)\n        if [ -z \"$jar\" ]; then\n            echo \"Maven build completed but no runnable jar was found in target/.\" >&2\n            return 1\n        fi\n        cp -f \"$jar\" \"${work}/app/server.jar\"\n        return 0\n    fi\n    if [ -f build.gradle ] || [ -f build.gradle.kts ]; then\n        if [ ! -x ./gradlew ]; then\n            chmod +x ./gradlew 2>/dev/null || true\n        fi\n        if [ ! -f ./gradlew ]; then\n            echo \"Gradle projects need the Gradle wrapper (./gradlew) committed, or set BUILD_COMMAND.\" >&2\n            return 1\n        fi\n        log \"Building Gradle project...\"\n        ./gradlew -q build -x test\n        local jar\n        jar=$(find build/libs -maxdepth 2 -type f -name '*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort | head -n 1 || true)\n        if [ -z \"$jar\" ]; then\n            jar=$(find build/libs -maxdepth 2 -type f -name '*.jar' | sort | head -n 1 || true)\n        fi\n        if [ -z \"$jar\" ]; then\n            echo \"Gradle build completed but no jar was found in build/libs/.\" >&2\n            return 1\n        fi\n        cp -f \"$jar\" \"${work}/app/server.jar\"\n        return 0\n    fi\n    log \"Compiling Java sources with javac...\"\n    local compile_dir=\"${work}/app/classes\"\n    rm -rf \"$compile_dir\"\n    mkdir -p \"$compile_dir\"\n    local sources=()\n    while IFS= read -r source; do\n        sources+=(\"$source\")\n    done < <(find . -path ./.pterostack -prune -o -path ./.git -prune -o -path ./target -prune -o -path ./build -prune -o -type f -name '*.java' -print 2>/dev/null | LC_ALL=C sort -u)\n    if [ \"${#sources[@]}\" -eq 0 ]; then\n        echo \"No Java source files were found. Set BUILD_COMMAND to build your project.\" >&2\n        return 1\n    fi\n    javac --add-modules jdk.httpserver -d \"$compile_dir\" \"${sources[@]}\"\n    local main_class=\"${MAIN_CLASS:-}\"\n    if [ -z \"$main_class\" ]; then\n        if [ -f \"$compile_dir/Main.class\" ]; then\n            main_class=\"Main\"\n        else\n            main_class=$(cd \"$compile_dir\" && find . -type f -name '*.class' ! -name '*$*' | sed 's|^\\./||; s|\\.class$||; s|/|.|g' | sort | head -n 1)\n        fi\n    fi\n    if [ -z \"$main_class\" ]; then\n        echo \"Could not determine the main class. Set MAIN_CLASS or BUILD_COMMAND.\" >&2\n        return 1\n    fi\n    jar --create --file \"${work}/app/server.jar\" --main-class \"$main_class\" -C \"$compile_dir\" .\n}\n\nlog \"Building Java application...\"\nbuild_java_app \"$SERVER_DIR\" \"$BASE_DIR\"\nif [ -z \"${START_COMMAND:-}\" ] && [ ! -f \"$BASE_DIR/app/server.jar\" ]; then\n    echo \"[install] No .pterostack/app/server.jar was produced. Custom builds should write .pterostack/app/server.jar or set START_COMMAND.\" >&2\n    exit 1\nfi\njava_source_hash \"$SERVER_DIR\" > \"$BASE_DIR/java-src.sha256\"\nchmod 666 \"$BASE_DIR/java-src.sha256\"\n\ncat > \"$BASE_DIR/start.sh\" <<'START_SCRIPT'\n#!/bin/bash\n# Pterodactyl web-app runtime: Java Web App\nset -Eeuo pipefail\n\ncd /home/container\nBASE_DIR=\"/home/container/.pterostack\"\nif [ -z \"${JAVA_HOME:-}\" ] && command -v java >/dev/null 2>&1; then\n    JAVA_BIN=$(readlink -f \"$(command -v java)\" 2>/dev/null || command -v java)\n    JAVA_HOME=$(dirname \"$(dirname \"$JAVA_BIN\")\")\n    export JAVA_HOME\nfi\nPORT=\"${SERVER_PORT:-8080}\"\nexport PORT SERVER_PORT=\"$PORT\"\nexport HOST=\"${HOST:-0.0.0.0}\"\nexport DB_HOST=\"${DB_HOST:-127.0.0.1}\"\nexport DB_PORT=\"${DB_PORT:-3306}\"\nexport DB_DATABASE=\"${DB_DATABASE:-app}\"\nexport DB_NAME=\"${DB_NAME:-$DB_DATABASE}\"\nexport DB_USERNAME=\"${DB_USERNAME:-app}\"\nexport DB_USER=\"${DB_USER:-$DB_USERNAME}\"\nexport DB_PASSWORD=\"${DB_PASSWORD:-}\"\nexport REDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nexport REDIS_PORT=\"${REDIS_PORT:-6379}\"\nexport REDIS_PASSWORD=\"${REDIS_PASSWORD:-}\"\nexport MAVEN_OPTS=\"${MAVEN_OPTS:-} -Dmaven.repo.local=$BASE_DIR/m2\"\n\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ] && [ -d /home/container/.git ] && [ -n \"${GIT_REPO:-}\" ]; then\n    echo \"[PteroStack] Pulling latest application code...\"\n    git -C /home/container pull --ff-only || echo \"[PteroStack] WARNING: git pull failed; continuing with the current files.\"\nfi\n\njava_source_hash() {\n    {\n        ( cd /home/container && find . -path ./.pterostack -prune -o -path ./.git -prune -o -path ./target -prune -o -path ./build -prune -o -type f \\( -name '*.java' -o -name '*.kt' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' -o -name 'gradle-wrapper.properties' \\) -print | LC_ALL=C sort | while IFS= read -r file; do sha256sum \"$file\"; done )\n        printf '%s\\n' \"build=${BUILD_COMMAND:-}\" \"start=${START_COMMAND:-}\" \"main=${MAIN_CLASS:-}\"\n    } | sha256sum | awk '{print $1}'\n}\n\nbuild_java_app() {\n    mkdir -p \"$BASE_DIR/app\"\n    if [ -n \"${BUILD_COMMAND:-}\" ]; then\n        echo \"[PteroStack] Running custom build command...\"\n        bash -c \"$BUILD_COMMAND\"\n        return 0\n    fi\n    if [ -f pom.xml ]; then\n        local mvn=\"\"\n        if [ -x \"$BASE_DIR/maven/bin/mvn\" ]; then\n            mvn=\"$BASE_DIR/maven/bin/mvn\"\n        elif [ -x ./mvnw ]; then\n            chmod +x ./mvnw 2>/dev/null || true\n            mvn=\"./mvnw\"\n        elif command -v mvn >/dev/null 2>&1; then\n            mvn=\"mvn\"\n        fi\n        if [ -z \"$mvn\" ]; then\n            echo \"[PteroStack] ERROR: Maven is not available. Commit the Maven wrapper (./mvnw) or set BUILD_COMMAND.\"\n            return 1\n        fi\n        echo \"[PteroStack] Building Maven project...\"\n        if ! \"$mvn\" -q -B -DskipTests -Dmaven.repo.local=\"$BASE_DIR/m2\" package; then\n            echo \"[PteroStack] ERROR: Maven build failed.\"\n            return 1\n        fi\n        local jar\n        jar=$(find target -maxdepth 2 -type f -name '*.jar' ! -name '*.original' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort | head -n 1 || true)\n        if [ -z \"$jar\" ]; then\n            echo \"[PteroStack] ERROR: Maven build completed but no runnable jar was found in target/.\"\n            return 1\n        fi\n        cp -f \"$jar\" \"$BASE_DIR/app/server.jar\"\n        return 0\n    fi\n    if [ -f build.gradle ] || [ -f build.gradle.kts ]; then\n        if [ ! -f ./gradlew ]; then\n            echo \"[PteroStack] ERROR: Gradle projects need the Gradle wrapper (./gradlew) committed, or set BUILD_COMMAND.\"\n            return 1\n        fi\n        chmod +x ./gradlew 2>/dev/null || true\n        echo \"[PteroStack] Building Gradle project...\"\n        if ! ./gradlew -q build -x test; then\n            echo \"[PteroStack] ERROR: Gradle build failed.\"\n            return 1\n        fi\n        local jar\n        jar=$(find build/libs -maxdepth 2 -type f -name '*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort | head -n 1 || true)\n        if [ -z \"$jar\" ]; then\n            jar=$(find build/libs -maxdepth 2 -type f -name '*.jar' | sort | head -n 1 || true)\n        fi\n        if [ -z \"$jar\" ]; then\n            echo \"[PteroStack] ERROR: Gradle build completed but no jar was found in build/libs/.\"\n            return 1\n        fi\n        cp -f \"$jar\" \"$BASE_DIR/app/server.jar\"\n        return 0\n    fi\n    echo \"[PteroStack] Compiling Java sources with javac...\"\n    local compile_dir=\"$BASE_DIR/app/classes\"\n    rm -rf \"$compile_dir\"\n    mkdir -p \"$compile_dir\"\n    local sources=()\n    while IFS= read -r source; do\n        sources+=(\"$source\")\n    done < <(find . -path ./.pterostack -prune -o -path ./.git -prune -o -path ./target -prune -o -path ./build -prune -o -type f -name '*.java' -print 2>/dev/null | LC_ALL=C sort -u)\n    if [ \"${#sources[@]}\" -eq 0 ]; then\n        echo \"[PteroStack] ERROR: No Java source files were found. Set BUILD_COMMAND to build your project.\"\n        return 1\n    fi\n    if ! javac --add-modules jdk.httpserver -d \"$compile_dir\" \"${sources[@]}\"; then\n        echo \"[PteroStack] ERROR: javac compilation failed.\"\n        return 1\n    fi\n    local main_class=\"${MAIN_CLASS:-}\"\n    if [ -z \"$main_class\" ]; then\n        if [ -f \"$compile_dir/Main.class\" ]; then\n            main_class=\"Main\"\n        else\n            main_class=$(cd \"$compile_dir\" && find . -type f -name '*.class' ! -name '*$*' | sed 's|^\\./||; s|\\.class$||; s|/|.|g' | sort | head -n 1)\n        fi\n    fi\n    if [ -z \"$main_class\" ]; then\n        echo \"[PteroStack] ERROR: Could not determine the main class. Set MAIN_CLASS or BUILD_COMMAND.\"\n        return 1\n    fi\n    jar --create --file \"$BASE_DIR/app/server.jar\" --main-class \"$main_class\" -C \"$compile_dir\" .\n}\n\nWANT_HASH=$(java_source_hash)\nHAVE_HASH=\"\"\n[ -f \"$BASE_DIR/java-src.sha256\" ] && HAVE_HASH=$(cat \"$BASE_DIR/java-src.sha256\" 2>/dev/null || true)\nif [ \"$WANT_HASH\" != \"$HAVE_HASH\" ] || { [ -z \"${START_COMMAND:-}\" ] && [ ! -f \"$BASE_DIR/app/server.jar\" ]; }; then\n    echo \"[PteroStack] Building Java application...\"\n    if ! build_java_app; then\n        exit 1\n    fi\n    java_source_hash > \"$BASE_DIR/java-src.sha256\" || true\nfi\n\nCONSOLE_PID=\"\"\nstart_console_bridge() {\n    exec 3<&0 || return 0\n    (\n        while IFS= read -r CONSOLE_LINE <&3 || [ -n \"${CONSOLE_LINE:-}\" ]; do\n            CONSOLE_LINE=\"${CONSOLE_LINE%$'\\r'}\"\n            [ -z \"$CONSOLE_LINE\" ] && continue\n            printf '[PteroStack] $ %s\\n' \"$CONSOLE_LINE\"\n            ( cd /home/container && bash -c \"$CONSOLE_LINE\" ) || printf '[PteroStack] Command exited with status %s\\n' \"$?\"\n        done\n    ) &\n    CONSOLE_PID=$!\n    echo \"[PteroStack] Console shell ready: type a command (for example: ls) and press Enter.\"\n}\n\nAPP_PID=\"\"\ncleanup() {\n    if [ -n \"${CONSOLE_PID:-}\" ] && kill -0 \"$CONSOLE_PID\" 2>/dev/null; then\n        kill -TERM \"$CONSOLE_PID\" 2>/dev/null || true\n    fi\n    if [ -n \"$APP_PID\" ] && kill -0 \"$APP_PID\" 2>/dev/null; then\n        kill -TERM \"$APP_PID\" 2>/dev/null || true\n        for _ in $(seq 1 40); do\n            kill -0 \"$APP_PID\" 2>/dev/null || break\n            sleep 0.25\n        done\n        kill -KILL \"$APP_PID\" 2>/dev/null || true\n        wait \"$APP_PID\" 2>/dev/null || true\n    fi\n}\ntrap cleanup EXIT\ntrap 'exit 0' TERM INT\n\necho \"[PteroStack] Starting Java web app on port ${PORT}...\"\nif [ -n \"${START_COMMAND:-}\" ]; then\n    echo \"[PteroStack] Custom start command: ${START_COMMAND}\"\n    bash -c \"$START_COMMAND\" &\nelse\n    JAR_PATH=\"${APP_JAR:-$BASE_DIR/app/server.jar}\"\n    case \"$JAR_PATH\" in\n        /*) ;;\n        *) JAR_PATH=\"/home/container/${JAR_PATH#./}\" ;;\n    esac\n    if [ ! -f \"$JAR_PATH\" ]; then\n        echo \"[PteroStack] ERROR: No application jar found at ${JAR_PATH}. Set BUILD_COMMAND to build it, APP_JAR to its path, or START_COMMAND.\"\n        exit 1\n    fi\n    # shellcheck disable=SC2086\n    java --add-modules jdk.httpserver ${JAVA_OPTS:-} -jar \"$JAR_PATH\" &\nfi\nAPP_PID=$!\n\nREADY=0\nfor _ in $(seq 1 240); do\n    if ! kill -0 \"$APP_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: The application exited before opening port ${PORT}.\"\n        wait \"$APP_PID\" || true\n        exit 1\n    fi\n    if (echo >/dev/tcp/127.0.0.1/\"$PORT\") >/dev/null 2>&1; then\n        READY=1\n        break\n    fi\n    sleep 0.5\ndone\n\nif [ \"$READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: The application did not start listening on port ${PORT} in time.\"\n    exit 1\nfi\n\nstart_console_bridge\necho \"[PteroStack] Java web app is listening on port ${PORT}.\"\necho \"[PteroStack] READY\"\n\nwait \"$APP_PID\"\nSTART_SCRIPT\n\nrm -rf \"$BASE_DIR/tmp\" || true\nchmod 777 \"$SERVER_DIR\" \"$BASE_DIR\" \"$BASE_DIR/start.sh\" \"$BASE_DIR/app\" \"$BASE_DIR/m2\"\nif [ -f \"$BASE_DIR/java-src.sha256\" ]; then chmod 666 \"$BASE_DIR/java-src.sha256\"; fi\nif [ -f \"$BASE_DIR/app/server.jar\" ]; then chmod 666 \"$BASE_DIR/app/server.jar\"; fi\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type d -exec chmod 777 {} + 2>/dev/null || true\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type f -exec chmod a+rw {} + 2>/dev/null || true\nfind \"$SERVER_DIR/.pterostack\" -type d -exec chmod 777 {} + 2>/dev/null || true\nchmod -R a+rwX \"$BASE_DIR/app\" \"$BASE_DIR/m2\" 2>/dev/null || true\n\nlog \"Installation complete. Java project files are in /home/container; build tools are in /home/container/.pterostack.\"\n",
+            "container": "maven:3.9-eclipse-temurin-21",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git Repository",
+            "description": "Optional HTTPS Git repository to clone into /home/container (for example https://github.com/you/spring-api). Leave blank to use the starter Java app.",
+            "env_variable": "GIT_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Branch",
+            "description": "Optional branch or tag to clone from GIT_REPO. Leave blank for the default branch.",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "1 = run git pull --ff-only on server start when deployed from GIT_REPO. 0 = disabled.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Build Command",
+            "description": "Optional command run from /home/container instead of the automatic Maven/Gradle/javac build. It should write .pterostack/app/server.jar unless START_COMMAND or APP_JAR is set.",
+            "env_variable": "BUILD_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Start Command",
+            "description": "Optional command run from /home/container instead of java -jar .pterostack/app/server.jar. PORT and SERVER_PORT are set to the allocation port.",
+            "env_variable": "START_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Main Class",
+            "description": "Main class name used when compiling plain Java sources with javac (for example com.example.Main). Leave blank to auto-detect Main or the first compiled class.",
+            "env_variable": "MAIN_CLASS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Application Jar",
+            "description": "Path to the jar executed on start, relative to /home/container or absolute (default: .pterostack/app/server.jar). Only used when START_COMMAND is blank.",
+            "env_variable": "APP_JAR",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Java Options",
+            "description": "Extra JVM options passed to java -jar (for example -Xms128m -Xmx512m).",
+            "env_variable": "JAVA_OPTS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:1000",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Host",
+            "description": "MySQL host exposed to your app as DB_HOST. Use your MySQL server node IP or hostname.",
+            "env_variable": "DB_HOST",
+            "default_value": "127.0.0.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Port",
+            "description": "MySQL port exposed to your app as DB_PORT (the MySQL server allocation port).",
+            "env_variable": "DB_PORT",
+            "default_value": "3306",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Name",
+            "description": "Database name exposed as DB_DATABASE (and DB_NAME).",
+            "env_variable": "DB_DATABASE",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database User",
+            "description": "Database user exposed as DB_USERNAME (and DB_USER).",
+            "env_variable": "DB_USERNAME",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Password",
+            "description": "Database password exposed as DB_PASSWORD.",
+            "env_variable": "DB_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Host",
+            "description": "Redis host exposed to your app as REDIS_HOST.",
+            "env_variable": "REDIS_HOST",
+            "default_value": "127.0.0.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Port",
+            "description": "Redis port exposed to your app as REDIS_PORT (the Redis server allocation port).",
+            "env_variable": "REDIS_PORT",
+            "default_value": "6379",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Password",
+            "description": "Redis password exposed as REDIS_PASSWORD.",
+            "env_variable": "REDIS_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        }
+    ]
+}

@@ -196,7 +196,8 @@ test('customizes dashboard game cards from theme settings', function (): void {
         )
         ->assertSee('--card-radius:0.5rem;', false);
 
-    $this->patchJson($route, ['settings' => ['card_layout' => 'grid']])->assertUnprocessable();
+    $this->patchJson($route, ['settings' => ['card_layout' => 'split']])->assertOk();
+    $this->patchJson($route, ['settings' => ['card_layout' => 'mosaic']])->assertUnprocessable();
     $this->patchJson($route, ['settings' => ['card_surface' => 'chrome']])->assertUnprocessable();
     $this->patchJson($route, ['settings' => ['card_details' => 'everything']])->assertUnprocessable();
     $this->patchJson($route, ['settings' => ['card_radius' => 9]])->assertUnprocessable();

@@ -1,7 +1,7 @@
 import { cn } from '@/sdk';
 import { Slot, type ViewProps } from '@/sdk/theme';
-import { detectRuntime } from '../server/toolkit/detect';
-import { RuntimeIcon } from '../server/toolkit/RuntimeIcon';
+import { detectRuntime } from '../server/plugins/detect';
+import { RuntimeIcon } from '../server/plugins/RuntimeIcon';
 import { ServerStatusBadge } from './status';
 
 export default function ServerCardIdentity({ model, server, className }: ViewProps<'dashboard.serverCard.identity'>) {

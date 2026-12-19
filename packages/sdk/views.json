@@ -599,6 +599,21 @@
             "export": "default"
         }
     },
+    "page.server.plugins": {
+        "kind": "page",
+        "context": "server",
+        "slots": [],
+        "fixtures": [
+            "default",
+            "node",
+            "empty",
+            "readOnly"
+        ],
+        "classic": {
+            "file": "views/server/plugins/PluginsPage.tsx",
+            "export": "default"
+        }
+    },
     "page.server.schedules": {
         "kind": "page",
         "context": "server",

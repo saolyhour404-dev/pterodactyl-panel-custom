@@ -15,6 +15,7 @@ export type * from './server/features';
 export type * from './server/files';
 export type * from './server/github';
 export type * from './server/network';
+export type * from './server/plugins';
 export type * from './server/schedules';
 export type * from './server/settings';
 export type * from './server/startup';

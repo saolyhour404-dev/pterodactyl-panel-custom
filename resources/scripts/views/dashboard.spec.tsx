@@ -103,7 +103,8 @@ it('renders the classic server list from a fixture, with a link and power state 
         'bg-destructive'
     );
     expect(screen.getByRole('switch')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Customize banner for Survival' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Customize game card for Survival' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')[0]).toHaveAttribute('data-card-local-layout', 'inherit');
 });
 
 it('shows admin server and egg banners before local customization', async () => {

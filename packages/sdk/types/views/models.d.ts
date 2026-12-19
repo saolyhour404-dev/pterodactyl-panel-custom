@@ -15,6 +15,7 @@ export type * from "./server/features.js";
 export type * from "./server/files.js";
 export type * from "./server/github.js";
 export type * from "./server/network.js";
+export type * from "./server/plugins.js";
 export type * from "./server/schedules.js";
 export type * from "./server/settings.js";
 export type * from "./server/startup.js";

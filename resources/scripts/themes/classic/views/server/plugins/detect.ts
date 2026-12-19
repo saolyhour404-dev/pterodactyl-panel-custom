@@ -38,7 +38,7 @@ export interface RuntimeSupport {
 
 export interface DetectedRuntime {
     readonly family: RuntimeFamily;
-    /** The title shown in the dashboard card and toolkit: e.g. "Minecraft · Paper 1.21.1". */
+    /** The title shown in the dashboard card and Plugins page: e.g. "Minecraft · Paper 1.21.1". */
     readonly label: string;
     readonly engine: MinecraftEngine | null;
     readonly engineLabel: string | null;

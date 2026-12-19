@@ -1,17 +1,23 @@
-# Deploying MySQL, Redis, Python, Node.js, and Laravel web apps with Pterodactyl
+# Deploying web apps, APIs, and static sites with Pterodactyl
 
-This Panel ships six built-in **Web Apps** eggs so you can deploy databases and full web applications from Pterodactyl, not just game servers. They are seeded automatically on a fresh installation (`php artisan migrate --seed`) and appear in **Admin → Eggs** with the **Web Apps** tag.
+This Panel ships ten built-in **Web Apps** eggs so you can deploy databases, full web applications, APIs, and static sites from Pterodactyl, not just game servers. They are seeded automatically on a fresh installation (`php artisan migrate --seed`) and appear in **Admin → Eggs** with the **Web Apps** tag.
 
 | Egg | What it runs | Docker image | Installer image |
 | --- | --- | --- | --- |
 | `MySQL (MariaDB 11.4)` | MySQL-compatible database server (MariaDB 11.4 LTS) | `ghcr.io/parkervcp/yolks:mariadb_11.4` | `mariadb:11.4` |
 | `Redis 7` | Persistent Redis 7 cache / queue / key-value server | `ghcr.io/pterodactyl/yolks:redis_7` | `redis:7-bookworm` |
-| `Python Web App` | Python 3.12 + FastAPI/Uvicorn (or your own Git project) | `ghcr.io/pterodactyl/yolks:python_3.12` | `python:3.12-slim-bookworm` |
+| `Python Web App` | Python 3.12 + FastAPI/Uvicorn (or your own Git project, Django/Flask via `START_COMMAND`) | `ghcr.io/pterodactyl/yolks:python_3.12` | `python:3.12-slim-bookworm` |
 | `Node.js Web App` | Node.js 24 + Express/Next/Fastify/NestJS starter (or your own Git project) | `ghcr.io/pterodactyl/yolks:nodejs_24` | `node:24-bookworm-slim` |
 | `Laravel Web App` | Laravel served by FrankenPHP (PHP 8.6 with pdo_mysql, redis, intl, gd, zip, opcache) | `ghcr.io/pterodactyl/yolks:debian_bookworm` | `ghcr.io/pterodactyl/installers:debian_bookworm` |
+| `PHP Web App` | Generic PHP 8 served by FrankenPHP + Composer: plain PHP, PHP APIs, WordPress, Symfony, CodeIgniter, and other Composer projects | `ghcr.io/pterodactyl/yolks:debian_bookworm` | `ghcr.io/pterodactyl/installers:debian_bookworm` |
+| `Static Web App` | Static HTML/CSS/JS, SPA, and docs sites served by Caddy/FrankenPHP with optional Node.js 24 install/build pipeline and SPA fallback | `ghcr.io/pterodactyl/yolks:nodejs_24` | `node:24-bookworm-slim` |
+| `Go Web App` | Go 1.27 `net/http` web app / API runtime with automatic rebuild on source changes | `ghcr.io/pterodactyl/yolks:debian_bookworm` | `ghcr.io/pterodactyl/installers:debian_bookworm` |
+| `Java Web App` | Java 21 (JDK) web app / API runtime: plain Java, Maven, and Gradle wrapper projects | `ghcr.io/pterodactyl/yolks:java_21` | `maven:3.9-eclipse-temurin-21` |
 | `Full-Stack Web App (MySQL + Redis + Python/Laravel)` | MySQL + Redis + Python backend + Laravel (or a Node.js app with `STACK=node`) in one server, one public port | `ghcr.io/parkervcp/yolks:mariadb_11.4` | `mariadb:11.4` |
 
 > **TL;DR – zero-configuration full stack:** create a server with the **Full-Stack Web App (MySQL + Redis + Python/Laravel)** egg, give it at least **2 GB RAM** and **5 GB disk** (1 GB RAM also works for testing), allocate a port, and start it. You get a working Laravel site on `http://<node-ip>:<port>/` and a FastAPI backend on `http://<node-ip>:<port>/api/health` (also reachable at `/py/`) with MySQL and Redis already wired in.
+
+> **Interactive console commands:** every runtime egg (Python, Node.js, Laravel, PHP, Static, Go, Java, and the Full-Stack Web App) runs an interactive console shell inside `/home/container` while the server stays online. Type commands such as `ls`, `npm install puppeteer`, `python -m pip install ...`, `composer require ...`, or `php artisan ...` in the server console and press Enter; output appears in the console and changes persist in the server volume. In PHP/Laravel eggs the `php` and `composer` commands are shimmed to the bundled FrankenPHP runtime.
 
 ## Seeding / updating the eggs
 
@@ -178,6 +184,43 @@ Create a server with the **Node.js Web App** egg (Docker image `ghcr.io/pterodac
 * If your project uses pnpm, Yarn, or a custom build pipeline, provide `INSTALL_COMMAND`/`BUILD_COMMAND`/`START_COMMAND` commands; the Node.js 24 image includes `corepack`, so for example `INSTALL_COMMAND="corepack pnpm install --prod=false"` and `START_COMMAND="corepack pnpm start"` work without relying on shims that disappear between container restarts.
 * Set `AUTO_UPDATE=1` to run `git pull --ff-only` on start. For automatic deployment from GitHub pushes directly into this server's files, see [GITHUB-DEPLOYMENT.md](GITHUB-DEPLOYMENT.md).
 
+### 6. Deploy a PHP Web App (plain PHP, WordPress, Symfony, APIs)
+
+Create a server with the **PHP Web App** egg. Leave `GIT_REPO` blank to create a starter PHP app, or point it at an existing PHP repository and optional `GIT_BRANCH`.
+
+* The app is served by FrankenPHP on the primary allocation port with PHP 8, Composer, and common extensions bundled (pdo_mysql, mysqli, redis, intl, gd, zip, mbstring, curl, openssl, opcache). `WEB_ROOT` selects the document root relative to `/home/container`; leave it blank to auto-detect `public/`, `www/`, `htdocs/`, `public_html/`, or `web/` when they contain `index.php` (otherwise the project root is served). For WordPress put the files in the root (or set `WEB_ROOT`) and configure the database in `wp-config.php` using the `DB_*` values.
+* `composer.json` dependencies are installed during installation and again on start whenever `composer.json`/`composer.lock` changes. Set `COMPOSER_INSTALL_COMMAND` to replace the automatic Composer install command. `--no-scripts` is used for safety; run any custom Composer scripts from the console if your project needs them.
+* `PHP_MEMORY_LIMIT` (default `256M`), `PHP_UPLOAD_MAX_FILESIZE` (default `100M`), and `PHP_POST_MAX_SIZE` (default `100M`) are written to `/home/container/php.ini` on every start. `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL`, `PORT`, `SERVER_PORT`, `DB_*`, and `REDIS_*` are exported to the app.
+* The starter app exposes `/` (HTML), `/api/health`, `/api/info`, `/api/db-check` (MySQL check), and `/api/cache-check` (Redis check). Use `APP_URL`, `DB_*`, and `REDIS_*` with your separate MySQL/Redis servers, or with the Full-Stack egg.
+* The console shell provides `php` and `composer` shims backed by the bundled FrankenPHP/Composer binaries, so commands like `php -v`, `composer require ...`, and `php artisan ...` work from the Panel console.
+
+### 7. Deploy a Static Web App (HTML, SPA, docs)
+
+Create a server with the **Static Web App** egg. Leave `GIT_REPO` blank to create a starter landing page, or point it at an existing static site repository and optional `GIT_BRANCH`.
+
+* Static files are served by Caddy (via FrankenPHP) on the primary allocation port with gzip/zstd compression. `WEB_ROOT` chooses the folder to serve relative to `/home/container`; leave it blank to auto-detect `dist/`, `build/`, `out/`, `public/`, `_site/`, or `site/` when they contain `index.html` (otherwise the project root is served).
+* `SPA_FALLBACK=1` (default) rewrites unknown paths to `/index.html` so React/Vue/Svelte SPA routers work. Set `SPA_FALLBACK=0` for multi-page sites and normal 404 handling.
+* Optional Node.js 24 build pipeline: when `package.json` exists, dependencies are installed during installation and again on start whenever `package.json` or lockfiles change (`npm ci` when a lockfile exists, otherwise `npm install`, including dev dependencies), then `npm run build` runs automatically if `package.json` defines a `build` script. Use `INSTALL_COMMAND`/`BUILD_COMMAND` to customize or `BUILD_COMMAND=none` to skip building. This works for Vite, React, Vue, Astro, Create React App, Next.js static exports, and similar tools; commit prebuilt files or build them with the pipeline.
+* `NODE_ENV`, `PORT`, `SERVER_PORT`, and `HOST` are exported to the build/runtime. No database or Redis server is required for static sites.
+
+### 8. Deploy a Go Web App / API
+
+Create a server with the **Go Web App** egg. Leave `GIT_REPO` blank to create a starter `net/http` app, or point it at an existing Go repository and optional `GIT_BRANCH`.
+
+* The installer downloads the Go toolchain (`GO_VERSION`, default `1.27.5`) into `/home/container/.pterostack/go` and compiles the project with `go build -trimpath -ldflags="-s -w" -o .pterostack/app/server .`. Set `BUILD_COMMAND` if your main package is not at the repository root (for example `go build -o .pterostack/app/server ./cmd/server`) or if you need custom flags.
+* On every start the script hashes Go sources, `go.mod`/`go.sum`/`go.work` files, and build settings; if anything changed since the last build it rebuilds automatically (with module cache stored in `.pterostack/cache/go-mod`). Set `START_COMMAND` to run something else instead of the compiled `.pterostack/app/server` binary.
+* Exported environment: `PORT` and `SERVER_PORT` (allocation port), `HOST`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_NAME`, `DB_USERNAME`, `DB_USER`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, and `REDIS_PASSWORD`.
+* The starter app exposes `/` (HTML), `/api/health`, and `/api/info`. Go modules are downloaded from `proxy.golang.org` during builds, so the node needs outbound HTTPS access when you add dependencies.
+
+### 9. Deploy a Java Web App / API (plain Java, Maven, Gradle)
+
+Create a server with the **Java Web App** egg (JDK 21). Leave `GIT_REPO` blank to create a starter JDK `com.sun.net.httpserver` app, or point it at an existing Java repository and optional `GIT_BRANCH`.
+
+* The installer copies Maven into `.pterostack/maven` and supports three build styles automatically: a `pom.xml` Maven project (or committed `./mvnw` wrapper), a Gradle project with the Gradle wrapper (`./gradlew`), or plain Java sources compiled with `javac`/`jar`. Output is written to `.pterostack/app/server.jar`. Set `BUILD_COMMAND` to replace the automatic build (write your jar to `.pterostack/app/server.jar`, or point `APP_JAR`/`START_COMMAND` at it).
+* On every start the script hashes Java/Kotlin sources, `pom.xml`, Gradle files, and build settings; if anything changed it rebuilds automatically. Maven dependencies are cached in `.pterostack/m2`.
+* Variables: `START_COMMAND` (replace `java -jar`), `APP_JAR` (path to the jar to run, default `.pterostack/app/server.jar`), `MAIN_CLASS` (for plain Java sources), and `JAVA_OPTS` (extra JVM flags such as `-Xms128m -Xmx512m`). `DB_*`, `REDIS_*`, `PORT`, `SERVER_PORT`, and `HOST` are exported to the app.
+* The starter app exposes `/` (HTML), `/api/health`, and `/api/info`. Spring Boot and other executable-jar frameworks work by deploying their repository and letting Maven/Gradle build the fat jar.
+
 ## Deploying through the SSO delivery API
 
 The SSO endpoints in [SSO-DELIVERY.md](SSO-DELIVERY.md) accept the built-in web app egg aliases in addition to an egg ID, UUID, or exact name:
@@ -186,10 +229,14 @@ The SSO endpoints in [SSO-DELIVERY.md](SSO-DELIVERY.md) accept the built-in web 
 | --- | --- |
 | `mysql`, `mariadb`, `database` | `MySQL (MariaDB 11.4)` |
 | `redis` | `Redis 7` |
-| `python`, `python-web`, `python-web-app` | `Python Web App` |
+| `python`, `python-web`, `python-web-app`, `api`, `python-api` | `Python Web App` |
 | `node`, `nodejs`, `node-web`, `node-web-app`, `nodejs-web-app` | `Node.js Web App` |
 | `laravel`, `laravel-web`, `laravel-web-app` | `Laravel Web App` |
-| `fullstack`, `full-stack`, `fullstack-web-app`, `webapp`, `web-app` | `Full-Stack Web App (MySQL + Redis + Python/Laravel)` |
+| `php`, `php-web`, `php-web-app`, `wordpress`, `symfony` | `PHP Web App` |
+| `static`, `static-web`, `static-web-app`, `static-site`, `html`, `site`, `spa` | `Static Web App` |
+| `go`, `golang`, `go-web`, `go-web-app`, `golang-web-app`, `go-api` | `Go Web App` |
+| `java`, `java-web`, `java-web-app`, `spring`, `spring-boot` | `Java Web App` |
+| `fullstack`, `full-stack`, `full-stack-web-app`, `fullstack-web-app`, `webapp`, `web-app`, `web` | `Full-Stack Web App (MySQL + Redis + Python/Laravel)` |
 
 `GET /api/application/sso/resources` includes an `egg_aliases` map (alias → egg name) alongside the `eggs` list.
 
@@ -222,7 +269,34 @@ curl -sS -X POST https://panel.example.com/api/application/sso/deliver \
 
 The response's `attributes.server.allocation.address` and `attributes.sso_url` let you show the customer their app URL and sign them into the Panel. `external_id` keeps retries idempotent.
 
-Deploying separate servers (for example selling a MySQL add-on and a Laravel or Node.js app) works the same way: call `/sso/deliver` once per server with `"egg": "mysql"`, `"egg": "redis"`, `"egg": "laravel"`, `"egg": "python"`, or `"egg": "node"`, then pass the database/cache allocation details to the app server's `environment` (using the generated DB/Redis password from `.pterostack/secrets.env`, or set explicit passwords with `MYSQL_PASSWORD` / `REDIS_PASSWORD` up front so your billing system knows them). For example, `{"egg": "node", "environment": {"GIT_REPO": "https://github.com/example/node-app", "BUILD_COMMAND": "npm run build", "START_COMMAND": "npm start"}}` provisions a Node.js 24 app server.
+Examples for the other runtime categories:
+
+```bash
+# Static website / SPA (no database required)
+curl -sS -X POST https://panel.example.com/api/application/sso/deliver \
+  -H "Authorization: Bearer ptla_your_sso_delivery_key" \
+  -H "Accept: application/vnd.pterodactyl.v1+json" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"customer@example.com","ram":512,"ssd":2048,"egg":"static","start_on_completion":true,"environment":{"GIT_REPO":"https://github.com/example/site","SPA_FALLBACK":"1"}}'
+
+# PHP app / WordPress / Symfony / PHP API
+curl -sS -X POST https://panel.example.com/api/application/sso/deliver \
+  -H "Authorization: Bearer ptla_your_sso_delivery_key" \
+  -H "Accept: application/vnd.pterodactyl.v1+json" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"customer@example.com","ram":1024,"ssd":4096,"egg":"php","start_on_completion":true,"environment":{"GIT_REPO":"https://github.com/example/php-app","WEB_ROOT":"public"}}'
+
+# Go or Java API (use egg "go" / "java" / "spring")
+curl -sS -X POST https://panel.example.com/api/application/sso/deliver \
+  -H "Authorization: Bearer ptla_your_sso_delivery_key" \
+  -H "Accept: application/vnd.pterodactyl.v1+json" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"customer@example.com","ram":1024,"ssd":4096,"egg":"go","start_on_completion":true,"environment":{"GIT_REPO":"https://github.com/example/go-api"}}'
+```
+
+The `environment` object works the same way for every egg (`egg` alias `api` maps to the Python FastAPI API runtime, and `web`/`webapp` map to the all-in-one Full-Stack Web App).
+
+Deploying separate servers (for example selling a MySQL add-on and a Laravel or Node.js app) works the same way: call `/sso/deliver` once per server with `"egg": "mysql"`, `"egg": "redis"`, `"egg": "laravel"`, `"egg": "python"`, `"egg": "node"`, `"egg": "php"`, `"egg": "static"`, `"egg": "go"`, or `"egg": "java"`, then pass the database/cache allocation details to the app server's `environment` (using the generated DB/Redis password from `.pterostack/secrets.env`, or set explicit passwords with `MYSQL_PASSWORD` / `REDIS_PASSWORD` up front so your billing system knows them). For example, `{"egg": "node", "environment": {"GIT_REPO": "https://github.com/example/node-app", "BUILD_COMMAND": "npm run build", "START_COMMAND": "npm start"}}` provisions a Node.js 24 app server.
 
 ## Troubleshooting
 
@@ -233,7 +307,9 @@ Deploying separate servers (for example selling a MySQL add-on and a Laravel or 
 * **Node.js app exits or does not open the port:** Check the console for `npm ci`/`npm install` or build errors and confirm your app listens on `process.env.PORT` (or `SERVER_PORT`) on `0.0.0.0`, not only on `127.0.0.1` or a hard-coded port. If `npm start` does not exist, set `START_COMMAND` (for example `node dist/server.js` or `next start -p $PORT`). If the automatic build script is not meant for production, set `BUILD_COMMAND=none`. Native npm modules are compiled during install because build tools are installed in the installer container.
 * **Port already in use / invalid STACK / missing password:** The start scripts validate `STACK`, database/user names, and secrets and print a clear `[PteroStack] ERROR:` line before exiting. Reinstall the server if `.pterostack/secrets.env` was deleted.
 * **RAM usage is too high on a 1 GB server:** Lower Redis memory usage via `REDIS_MAXMEMORY_MB`, reduce `PYTHON_WORKERS` to 1, and keep `APP_DEBUG=false`. For production use at least 2 GB RAM.
-* **Updating runtime versions:** The egg installer pins FrankenPHP `v1.14.2`, Redis `7.4.5`, Python `3.12.16` (python-build-standalone `20261215`), Node.js `24.24.0` (for the `node` stack runtime), and Composer stable. Re-seeding an updated egg replaces the installer script for future installs/reinstalls.
+* **Updating runtime versions:** The egg installer pins FrankenPHP `v1.14.2`, Redis `7.4.5`, Python `3.12.16` (python-build-standalone `20261215`), Node.js `24.24.0` (for the `node` stack runtime), Go `1.27.5` (override with `GO_VERSION` before installing the Go egg), Java 21, and Composer stable. Re-seeding an updated egg replaces the installer script for future installs/reinstalls.
+* **PHP / Laravel console has no `php` command?** The PHP and Laravel eggs create `php`/`composer` shims in `.pterostack/bin` and add them to `PATH` on start; restart the server after re-seeding the eggs so the start script installs the shims. If you changed files from the console or GitHub deployment and the site still shows old code, restart the server (PHP and Composer dependencies are re-checked on start).
+* **Go / Java build fails:** Check the console build output. For Go make sure `BUILD_COMMAND` points at your main package (the default builds `.`); for Java Maven projects commit `./mvnw` or use the automatic `.pterostack/maven`, and for Gradle projects commit the `./gradlew` wrapper. Plain Java sources are compiled with `javac` and need a main class (set `MAIN_CLASS` if auto-detection does not find it).
 
 ## Security notes
 

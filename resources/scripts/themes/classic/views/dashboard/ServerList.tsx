@@ -22,7 +22,7 @@ import { useServerCardPreferences } from '../server/toolkit/cardPreferences';
 import { BannerBackdrop, useServerBanner } from '../server/toolkit/ServerBanner';
 import { serverTone } from './status';
 
-function ServerRow({ item, className }: { item: ServerListItem; className?: string }) {
+function ServerRow({ item }: { item: ServerListItem }) {
     const { server } = item;
     const [bannerOpen, setBannerOpen] = useState(false);
     const { banner, saveBanner } = useServerBanner(item.uuid);
@@ -35,15 +35,13 @@ function ServerRow({ item, className }: { item: ServerListItem; className?: stri
         <article
             data-card-root
             data-card-status={tone}
+            data-card-local-layout={preferences.layout}
             data-card-local-surface={preferences.surface}
             data-card-show-runtime={preferences.showRuntime ? 'true' : 'false'}
             data-card-show-description={preferences.showDescription ? 'true' : 'false'}
             data-card-show-address={preferences.showAddress ? 'true' : 'false'}
             data-card-show-metrics={preferences.showMetrics ? 'true' : 'false'}
-            className={cn(
-                'relative overflow-hidden rounded-2xl border border-border bg-terminal text-terminal-foreground shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-lg',
-                className
-            )}
+            className='relative overflow-hidden rounded-2xl border border-border bg-terminal text-terminal-foreground shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-lg'
         >
             <PanelLink
                 destination={{ to: '/server/$id', params: { id: item.identifier } }}
@@ -241,9 +239,11 @@ export default function ServerList({ model, className }: ViewProps<'dashboard.se
                 >
                     {({ items }) =>
                         items.length > 0 ? (
-                            items.map((item, index) => (
-                                <ServerRow key={item.uuid} item={item} className={index > 0 ? 'mt-3' : undefined} />
-                            ))
+                            <div data-card-grid className='flex flex-col gap-3'>
+                                {items.map((item) => (
+                                    <ServerRow key={item.uuid} item={item} />
+                                ))}
+                            </div>
                         ) : (
                             <NoServers model={model} />
                         )

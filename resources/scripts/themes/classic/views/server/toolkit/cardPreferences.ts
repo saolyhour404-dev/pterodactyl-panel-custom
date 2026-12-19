@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** Per-card appearance overrides, saved in this browser beside each server's banner. */
+export const CARD_LAYOUT_OPTIONS = [
+    { id: 'inherit', label: 'Theme default' },
+    { id: 'showcase', label: 'Showcase' },
+    { id: 'compact', label: 'Compact' },
+    { id: 'split', label: 'Split' },
+    { id: 'minimal', label: 'Minimal' },
+    { id: 'cinematic', label: 'Cinematic' },
+] as const;
+
+export type ServerCardLayout = (typeof CARD_LAYOUT_OPTIONS)[number]['id'];
+
 export const CARD_SURFACE_OPTIONS = [
     { id: 'inherit', label: 'Theme default' },
     { id: 'theme', label: 'Theme surface' },
@@ -13,6 +24,7 @@ export const CARD_SURFACE_OPTIONS = [
 export type ServerCardSurface = (typeof CARD_SURFACE_OPTIONS)[number]['id'];
 
 export interface ServerCardPreferences {
+    readonly layout: ServerCardLayout;
     readonly surface: ServerCardSurface;
     readonly showRuntime: boolean;
     readonly showDescription: boolean;
@@ -21,6 +33,7 @@ export interface ServerCardPreferences {
 }
 
 export const DEFAULT_SERVER_CARD_PREFERENCES: ServerCardPreferences = {
+    layout: 'inherit',
     surface: 'inherit',
     showRuntime: true,
     showDescription: true,
@@ -29,6 +42,7 @@ export const DEFAULT_SERVER_CARD_PREFERENCES: ServerCardPreferences = {
 };
 
 interface StoredCardPreferences {
+    readonly layout?: string;
     readonly surface?: string;
     readonly showRuntime?: boolean;
     readonly showDescription?: boolean;
@@ -37,7 +51,12 @@ interface StoredCardPreferences {
 }
 
 const STORAGE_PREFIX = 'pterodactyl:server-card:';
+const layoutIds = new Set<string>(CARD_LAYOUT_OPTIONS.map(({ id }) => id));
 const surfaceIds = new Set<string>(CARD_SURFACE_OPTIONS.map(({ id }) => id));
+
+function isLayout(value: string | undefined): value is ServerCardLayout {
+    return value !== undefined && layoutIds.has(value);
+}
 
 function isSurface(value: string | undefined): value is ServerCardSurface {
     return value !== undefined && surfaceIds.has(value);
@@ -69,6 +88,7 @@ export function cardPreferencesStorageKey(uuid: string): string {
 
 export function isDefaultServerCardPreferences(preferences: ServerCardPreferences): boolean {
     return (
+        preferences.layout === DEFAULT_SERVER_CARD_PREFERENCES.layout &&
         preferences.surface === DEFAULT_SERVER_CARD_PREFERENCES.surface &&
         preferences.showRuntime === DEFAULT_SERVER_CARD_PREFERENCES.showRuntime &&
         preferences.showDescription === DEFAULT_SERVER_CARD_PREFERENCES.showDescription &&
@@ -95,6 +115,7 @@ export function readServerCardPreferences(uuid: string): ServerCardPreferences {
         }
 
         return {
+            layout: isLayout(parsed.layout) ? parsed.layout : fallback.layout,
             surface: isSurface(parsed.surface) ? parsed.surface : fallback.surface,
             showRuntime: flag(parsed.showRuntime, fallback.showRuntime),
             showDescription: flag(parsed.showDescription, fallback.showDescription),

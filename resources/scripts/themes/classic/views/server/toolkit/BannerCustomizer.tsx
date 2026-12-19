@@ -3,14 +3,17 @@ import { Image as ImageIcon, RotateCcw, SlidersHorizontal, Upload } from 'lucide
 import { Button, cn, Dialog, Select, Switch, toast } from '@/sdk';
 import { BANNER_PRESETS, MAX_BANNER_BYTES, defaultBannerFor, isImageBanner, type ServerBannerSetting } from './banners';
 import {
+    CARD_LAYOUT_OPTIONS,
     CARD_SURFACE_OPTIONS,
     DEFAULT_SERVER_CARD_PREFERENCES,
+    type ServerCardLayout,
     type ServerCardPreferences,
     type ServerCardSurface,
 } from './cardPreferences';
 import { BannerBackdrop } from './ServerBanner';
 
 const MAX_BANNER_MB = Math.round(MAX_BANNER_BYTES / 1024 / 1024);
+const CARD_LAYOUT_SELECT_OPTIONS = CARD_LAYOUT_OPTIONS.map(({ id, label }) => ({ value: id, label }));
 const CARD_SURFACE_SELECT_OPTIONS = CARD_SURFACE_OPTIONS.map(({ id, label }) => ({ value: id, label }));
 
 const CARD_DETAIL_TOGGLES: readonly {
@@ -252,18 +255,33 @@ export default function BannerCustomizer({
                 </div>
 
                 <div className='space-y-3'>
-                    <div className='rounded-xl border border-border bg-card px-3 py-2.5'>
-                        <p className='mb-2 text-xs font-medium text-muted-foreground'>Card style</p>
-                        <Select
-                            value={draftPreferences.surface}
-                            options={CARD_SURFACE_SELECT_OPTIONS}
-                            onChange={(value) =>
-                                setDraftPreferences((current) => ({
-                                    ...current,
-                                    surface: String(value) as ServerCardSurface,
-                                }))
-                            }
-                        />
+                    <div className='grid gap-2.5 sm:grid-cols-2'>
+                        <div className='rounded-xl border border-border bg-card px-3 py-2.5'>
+                            <p className='mb-2 text-xs font-medium text-muted-foreground'>Card layout</p>
+                            <Select
+                                value={draftPreferences.layout}
+                                options={CARD_LAYOUT_SELECT_OPTIONS}
+                                onChange={(value) =>
+                                    setDraftPreferences((current) => ({
+                                        ...current,
+                                        layout: String(value) as ServerCardLayout,
+                                    }))
+                                }
+                            />
+                        </div>
+                        <div className='rounded-xl border border-border bg-card px-3 py-2.5'>
+                            <p className='mb-2 text-xs font-medium text-muted-foreground'>Card style</p>
+                            <Select
+                                value={draftPreferences.surface}
+                                options={CARD_SURFACE_SELECT_OPTIONS}
+                                onChange={(value) =>
+                                    setDraftPreferences((current) => ({
+                                        ...current,
+                                        surface: String(value) as ServerCardSurface,
+                                    }))
+                                }
+                            />
+                        </div>
                     </div>
 
                     <div className='grid gap-2.5 sm:grid-cols-2'>

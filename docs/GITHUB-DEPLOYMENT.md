@@ -1,6 +1,8 @@
 # GitHub push-to-deploy
 
-The Panel can connect one or more GitHub repositories to a server. Every push to a configured branch downloads that commit from GitHub and copies its files into the server through Wings, so you can deploy a Laravel, Python, Node.js, or any other project without uploading files by hand.
+The Panel can connect one or more GitHub repositories to a server. Every push to a configured branch downloads that commit from GitHub and copies its files into the server through Wings, so you can deploy a Laravel, PHP, Python, Node.js, Go, Java, static site, or any other project without uploading files by hand.
+
+All built-in web app runtime eggs (Laravel, PHP, Python, Node.js, Static, Go, Java, and Full-Stack) react to the deployed files on their next start or restart: the start scripts reinstall changed dependencies, rebuild Go/Java/static projects, and run Composer/npm builds when needed. Keep **Restart after deploy** enabled on the connection to pick up changes automatically. You can also run commands manually from the interactive server console shell (for example `npm install puppeteer`, `composer require ...`, or `ls`).
 
 Open the server's **GitHub** page in the Panel (**Server → GitHub**, also visible with `file.*` permission) to manage connections and see recent deployment runs.
 

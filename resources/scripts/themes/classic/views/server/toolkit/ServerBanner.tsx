@@ -8,8 +8,8 @@ import {
     readServerBanner,
     type ServerBannerSetting,
 } from './banners';
-import type { DetectedRuntime } from './detect';
-import { RuntimeIcon } from './RuntimeIcon';
+import type { DetectedRuntime } from '../plugins/detect';
+import { RuntimeIcon } from '../plugins/RuntimeIcon';
 
 /** A server's banner, persisted in this browser for each server UUID. */
 export function useServerBanner(uuid: string) {

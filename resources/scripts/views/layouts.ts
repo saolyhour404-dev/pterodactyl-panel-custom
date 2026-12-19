@@ -368,6 +368,7 @@ const accountNav = (extension = false) =>
 const serverPaths = [
     ['', 'Console', 'square-terminal'],
     ['files', 'Files', 'folder', { hash: '/' }],
+    ['plugins', 'Plugins', 'puzzle'],
     ['databases', 'Databases', 'database'],
     ['schedules', 'Schedules', 'calendar-clock'],
     ['users', 'Users', 'users'],

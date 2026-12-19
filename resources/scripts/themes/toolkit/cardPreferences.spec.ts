@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+    CARD_LAYOUT_OPTIONS,
     CARD_SURFACE_OPTIONS,
     DEFAULT_SERVER_CARD_PREFERENCES,
     cardPreferencesStorageKey,
@@ -17,12 +18,21 @@ describe('server card preferences', () => {
     it('defaults to inheriting the theme and showing every detail', () => {
         expect(readServerCardPreferences(uuid)).toEqual(DEFAULT_SERVER_CARD_PREFERENCES);
         expect(isDefaultServerCardPreferences(DEFAULT_SERVER_CARD_PREFERENCES)).toBe(true);
+        expect(CARD_LAYOUT_OPTIONS.map(({ id }) => id)).toEqual([
+            'inherit',
+            'showcase',
+            'compact',
+            'split',
+            'minimal',
+            'cinematic',
+        ]);
         expect(CARD_SURFACE_OPTIONS.map(({ id }) => id)).toContain('inherit');
         expect(CARD_SURFACE_OPTIONS.map(({ id }) => id)).toContain('glass');
     });
 
-    it('saves, reads and clears a custom card style', () => {
+    it('saves, reads and clears a custom card layout and style', () => {
         const preferences = {
+            layout: 'split' as const,
             surface: 'gradient' as const,
             showRuntime: false,
             showDescription: true,
@@ -52,12 +62,16 @@ describe('server card preferences', () => {
         localStorage.setItem(cardPreferencesStorageKey(uuid), JSON.stringify('invalid'));
         expect(readServerCardPreferences(uuid)).toEqual(DEFAULT_SERVER_CARD_PREFERENCES);
 
+        localStorage.setItem(cardPreferencesStorageKey(uuid), JSON.stringify({ layout: 'mosaic' }));
+        expect(readServerCardPreferences(uuid)).toEqual(DEFAULT_SERVER_CARD_PREFERENCES);
+
         localStorage.setItem(
             cardPreferencesStorageKey(uuid),
-            JSON.stringify({ surface: 'unknown', showRuntime: false, showMetrics: 'no', extra: true })
+            JSON.stringify({ layout: 'cinematic', surface: 'unknown', showRuntime: false, showMetrics: 'no', extra: true })
         );
         expect(readServerCardPreferences(uuid)).toEqual({
             ...DEFAULT_SERVER_CARD_PREFERENCES,
+            layout: 'cinematic',
             showRuntime: false,
         });
     });

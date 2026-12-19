@@ -22,6 +22,11 @@ test('sso resources list the built-in web app eggs and their aliases', function 
         ->assertJsonPath('attributes.egg_aliases.python', 'Python Web App')
         ->assertJsonPath('attributes.egg_aliases.node', 'Node.js Web App')
         ->assertJsonPath('attributes.egg_aliases.laravel', 'Laravel Web App')
+        ->assertJsonPath('attributes.egg_aliases.php', 'PHP Web App')
+        ->assertJsonPath('attributes.egg_aliases.static', 'Static Web App')
+        ->assertJsonPath('attributes.egg_aliases.go', 'Go Web App')
+        ->assertJsonPath('attributes.egg_aliases.java', 'Java Web App')
+        ->assertJsonPath('attributes.egg_aliases.api', 'Python Web App')
         ->assertJsonPath('attributes.egg_aliases.fullstack', 'Full-Stack Web App (MySQL + Redis + Python/Laravel)');
 
     $webEggs = collect($response->json('attributes.eggs'))
@@ -30,17 +35,29 @@ test('sso resources list the built-in web app eggs and their aliases', function 
 
     expect($webEggs->keys()->sort()->values()->all())->toBe([
         'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'Go Web App',
+        'Java Web App',
         'Laravel Web App',
         'MySQL (MariaDB 11.4)',
         'Node.js Web App',
+        'PHP Web App',
         'Python Web App',
         'Redis 7',
+        'Static Web App',
     ]);
 
     expect($webEggs['Full-Stack Web App (MySQL + Redis + Python/Laravel)']['default_image'])
         ->toBe('ghcr.io/parkervcp/yolks:mariadb_11.4')
         ->and($webEggs['Node.js Web App']['default_image'])
-        ->toBe('ghcr.io/pterodactyl/yolks:nodejs_24');
+        ->toBe('ghcr.io/pterodactyl/yolks:nodejs_24')
+        ->and($webEggs['PHP Web App']['default_image'])
+        ->toBe('ghcr.io/pterodactyl/yolks:debian_bookworm')
+        ->and($webEggs['Static Web App']['default_image'])
+        ->toBe('ghcr.io/pterodactyl/yolks:nodejs_24')
+        ->and($webEggs['Go Web App']['default_image'])
+        ->toBe('ghcr.io/pterodactyl/yolks:debian_bookworm')
+        ->and($webEggs['Java Web App']['default_image'])
+        ->toBe('ghcr.io/pterodactyl/yolks:java_21');
 });
 
 test('sso deliver resolves the fullstack alias and provisions the all-in-one web app egg', function (): void {

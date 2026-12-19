@@ -8,31 +8,203 @@
 }
 
 /* Layouts */
-[data-card-layout='compact'] [data-card-content] {
+[data-card-layout='compact'] [data-card-content],
+html [data-card-root][data-card-local-layout='compact'] [data-card-content] {
     min-height: 12.5rem;
     padding: 1rem 1.25rem;
 }
 
-[data-card-layout='compact'] [data-card-part='title'] {
+[data-card-layout='compact'] [data-card-part='title'],
+html [data-card-root][data-card-local-layout='compact'] [data-card-part='title'] {
     margin-top: 0.375rem;
     font-size: 1.25rem;
     line-height: 1.7rem;
 }
 
-[data-card-layout='compact'] [data-card-part='details'] {
+[data-card-layout='compact'] [data-card-part='details'],
+html [data-card-root][data-card-local-layout='compact'] [data-card-part='details'] {
     margin-top: 0.625rem;
 }
 
 [data-card-layout='compact'] [data-card-part='address'],
-[data-card-layout='compact'] [data-card-part='metrics'] {
+[data-card-layout='compact'] [data-card-part='metrics'],
+html [data-card-root][data-card-local-layout='compact'] [data-card-part='address'],
+html [data-card-root][data-card-local-layout='compact'] [data-card-part='metrics'] {
     font-size: 0.8125rem;
     line-height: 1.35rem;
 }
 
-[data-card-layout='compact'] [data-card-manage] {
+[data-card-layout='compact'] [data-card-manage],
+html [data-card-root][data-card-local-layout='compact'] [data-card-manage] {
     margin-top: 0.75rem;
     height: 2rem;
     font-size: 0.8125rem;
+}
+
+[data-card-layout='split'] [data-card-content],
+html [data-card-root][data-card-local-layout='split'] [data-card-content] {
+    min-height: 11.5rem;
+    padding: 1.25rem 1.5rem;
+}
+
+[data-card-layout='split'] [data-card-part='body'],
+html [data-card-root][data-card-local-layout='split'] [data-card-part='body'] {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.5rem;
+}
+
+[data-card-layout='split'] [data-card-part='identity'],
+html [data-card-root][data-card-local-layout='split'] [data-card-part='identity'] {
+    flex: 1 1 45%;
+    min-width: 0;
+}
+
+[data-card-layout='split'] [data-card-part='details'],
+html [data-card-root][data-card-local-layout='split'] [data-card-part='details'] {
+    flex: 1 1 55%;
+    min-width: 0;
+    margin-top: 0;
+    gap: 0.25rem;
+}
+
+[data-card-layout='split'] [data-card-manage],
+html [data-card-root][data-card-local-layout='split'] [data-card-manage] {
+    margin-top: 0.75rem;
+    height: 2rem;
+    font-size: 0.8125rem;
+}
+
+[data-card-layout='minimal'] [data-card-backdrop],
+[data-card-layout='minimal'] [data-card-part='shade'],
+[data-card-layout='minimal'] [data-card-part='scrim'],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-backdrop],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='shade'],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='scrim'] {
+    display: none;
+}
+
+[data-card-layout='minimal'] [data-card-content],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-content] {
+    min-height: 0;
+    padding: 1rem 1.25rem;
+}
+
+[data-card-layout='minimal'] [data-card-part='title'],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='title'] {
+    margin-top: 0.25rem;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+}
+
+[data-card-layout='minimal'] [data-card-part='details'],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='details'] {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.625rem;
+}
+
+[data-card-layout='minimal'] [data-card-part='address'],
+[data-card-layout='minimal'] [data-card-part='metrics'],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='address'],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='metrics'] {
+    font-size: 0.8125rem;
+    line-height: 1.35rem;
+}
+
+[data-card-layout='minimal'] [data-card-part='metrics'] dl,
+html [data-card-root][data-card-local-layout='minimal'] [data-card-part='metrics'] dl {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+[data-card-layout='minimal'] [data-card-manage],
+html [data-card-root][data-card-local-layout='minimal'] [data-card-manage] {
+    margin-top: 0.75rem;
+    height: 2rem;
+    font-size: 0.8125rem;
+}
+
+[data-card-layout='cinematic'] [data-card-content],
+html [data-card-root][data-card-local-layout='cinematic'] [data-card-content] {
+    min-height: 22rem;
+    padding: 1.5rem 1.75rem;
+}
+
+[data-card-layout='cinematic'] [data-card-part='body'],
+html [data-card-root][data-card-local-layout='cinematic'] [data-card-part='body'] {
+    justify-content: flex-end;
+}
+
+[data-card-layout='cinematic'] [data-card-part='title'],
+html [data-card-root][data-card-local-layout='cinematic'] [data-card-part='title'] {
+    margin-top: 0.75rem;
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+}
+
+[data-card-layout='cinematic'] [data-card-part='description'],
+html [data-card-root][data-card-local-layout='cinematic'] [data-card-part='description'] {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.4rem;
+}
+
+[data-card-layout='cinematic'] [data-card-part='details'],
+html [data-card-root][data-card-local-layout='cinematic'] [data-card-part='details'] {
+    margin-top: 1rem;
+}
+
+[data-card-layout='cinematic'] [data-card-manage],
+html [data-card-root][data-card-local-layout='cinematic'] [data-card-manage] {
+    margin-top: 1.25rem;
+    height: 2.5rem;
+}
+
+[data-card-layout='grid'] [data-card-grid] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 1rem;
+}
+
+[data-card-layout='grid'] [data-card-grid] > [data-card-root] {
+    display: flex;
+    margin-top: 0;
+}
+
+[data-card-layout='grid'] [data-card-grid] > [data-card-root] > a {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+[data-card-layout='grid'] [data-card-grid] [data-card-content] {
+    flex: 1;
+    min-height: 14rem;
+}
+
+@media (max-width: 640px) {
+    [data-card-layout='split'] [data-card-part='body'],
+    html [data-card-root][data-card-local-layout='split'] [data-card-part='body'] {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    [data-card-layout='split'] [data-card-part='identity'],
+    [data-card-layout='split'] [data-card-part='details'],
+    html [data-card-root][data-card-local-layout='split'] [data-card-part='identity'],
+    html [data-card-root][data-card-local-layout='split'] [data-card-part='details'] {
+        flex-basis: auto;
+    }
+
+    [data-card-layout='split'] [data-card-part='details'],
+    html [data-card-root][data-card-local-layout='split'] [data-card-part='details'] {
+        margin-top: 0.25rem;
+    }
 }
 
 /* Surfaces */

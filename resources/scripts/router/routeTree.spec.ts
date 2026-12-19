@@ -92,6 +92,17 @@ it('mounts extension tabs beneath the existing resource layouts and preserves co
     expect(router.matchRoutes('/panel/nodes/42/settings').at(-1)?.pathname).toBe('/panel/nodes/42/settings');
 });
 
+it('lists Plugins in the server tools navigation', async () => {
+    const { buildRouteTree } = await import('@/router/routeTree');
+    const { getAreaNav } = await import('@/router/nav');
+
+    buildRouteTree([]);
+
+    expect(getAreaNav('server')).toContainEqual(
+        expect.objectContaining({ segment: 'plugins', label: 'Plugins', icon: 'puzzle' })
+    );
+});
+
 it('builds the tree from the extensions it is given', async () => {
     const { buildRouteTree } = await import('@/router/routeTree');
     const { getAreaNav } = await import('@/router/nav');

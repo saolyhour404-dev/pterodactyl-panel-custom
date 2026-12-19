@@ -14,6 +14,7 @@ const files = () => import('./server/files');
 const github = () => import('./server/github');
 const databases = () => import('./server/databases');
 const network = () => import('./server/network');
+const plugins = () => import('./server/plugins');
 const startup = () => import('./server/startup');
 
 /** Classic's views. */
@@ -91,6 +92,7 @@ export const classicViews: ThemeViews = {
     'server.files.details': lazyView(files, 'FileDetails'),
     'page.server.github': lazyView(github, 'GitHubPage'),
     'server.github': lazyView(github, 'GitHubManager'),
+    'page.server.plugins': lazyView(plugins, 'PluginsPage'),
     'page.server.files.editor': lazyView(files, 'EditorPage'),
     'server.files.editor': lazyView(files, 'FileEditor'),
     'server.files.editor.notice': lazyView(files, 'FileEditorNotice'),

@@ -1,6 +1,5 @@
 import { Alert, ServerContentBlock } from '@/sdk';
 import { Slot, View, type ServerConsoleModel, type ViewProps } from '@/sdk/theme';
-import ServerToolkit from '../toolkit/ServerToolkit';
 
 const notices = {
     maintenance: 'The node of this server is currently under maintenance and all actions are unavailable.',
@@ -34,7 +33,6 @@ export default function ConsolePage({ model, active, className }: ViewProps<'pag
             <View name='server.stats' className='mb-4' />
             <View name='server.terminal' className='mb-4' />
             <View name='server.graphs' />
-            <ServerToolkit server={model.server} />
             <Slot name='server.console.after' data={model.server} />
             {model.features.map((name) => (
                 <View key={name} name={name} />

@@ -29,6 +29,7 @@ export const VIEW_PAGES = {
     'page.server.console': { context: 'server' },
     'page.server.files': { context: 'server' },
     'page.server.github': { context: 'server' },
+    'page.server.plugins': { context: 'server' },
     'page.server.files.editor': {
         context: 'server',
         slots: ['server.files.editor.before', 'server.files.editor.after'],

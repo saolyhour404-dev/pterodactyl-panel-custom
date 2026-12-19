@@ -51,9 +51,16 @@
             "card_layout": {
                 "type": "select",
                 "label": "Card layout",
-                "help": "Showcase keeps the tall banner cards; Compact tightens spacing.",
+                "help": "Showcase keeps the tall banner cards; Compact tightens spacing; Split puts details beside the title; Minimal removes the banner decoration; Cinematic makes tall hero cards; Grid arranges cards in columns.",
                 "tab": "Game cards",
-                "options": { "showcase": "Showcase", "compact": "Compact" },
+                "options": {
+                    "showcase": "Showcase",
+                    "compact": "Compact",
+                    "split": "Split",
+                    "minimal": "Minimal",
+                    "cinematic": "Cinematic",
+                    "grid": "Grid"
+                },
                 "default": "showcase",
                 "attribute": "data-card-layout"
             },

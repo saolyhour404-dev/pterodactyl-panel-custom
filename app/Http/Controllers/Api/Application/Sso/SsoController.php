@@ -37,6 +37,8 @@ class SsoController extends ApplicationApiController
         'python' => 'Python Web App',
         'python-web' => 'Python Web App',
         'python-web-app' => 'Python Web App',
+        'api' => 'Python Web App',
+        'python-api' => 'Python Web App',
         'laravel' => 'Laravel Web App',
         'laravel-web' => 'Laravel Web App',
         'laravel-web-app' => 'Laravel Web App',
@@ -45,11 +47,36 @@ class SsoController extends ApplicationApiController
         'node-web' => 'Node.js Web App',
         'node-web-app' => 'Node.js Web App',
         'nodejs-web-app' => 'Node.js Web App',
+        'php' => 'PHP Web App',
+        'php-web' => 'PHP Web App',
+        'php-web-app' => 'PHP Web App',
+        'wordpress' => 'PHP Web App',
+        'symfony' => 'PHP Web App',
+        'static' => 'Static Web App',
+        'static-web' => 'Static Web App',
+        'static-web-app' => 'Static Web App',
+        'static-site' => 'Static Web App',
+        'html' => 'Static Web App',
+        'site' => 'Static Web App',
+        'spa' => 'Static Web App',
+        'go' => 'Go Web App',
+        'golang' => 'Go Web App',
+        'go-web' => 'Go Web App',
+        'go-web-app' => 'Go Web App',
+        'golang-web-app' => 'Go Web App',
+        'go-api' => 'Go Web App',
+        'java' => 'Java Web App',
+        'java-web' => 'Java Web App',
+        'java-web-app' => 'Java Web App',
+        'spring' => 'Java Web App',
+        'spring-boot' => 'Java Web App',
         'fullstack' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'full-stack' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'full-stack-web-app' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'fullstack-web-app' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'webapp' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'web-app' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
+        'web' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
     ];
 
     public function resources(SsoReadRequest $request): JsonResponse
@@ -338,7 +365,7 @@ class SsoController extends ApplicationApiController
         if (! $egg) {
             $reference = $eggId !== null && $eggId !== '' ? (string) $eggId : (string) $request->input('egg');
             throw ValidationException::withMessages([
-                'egg' => ["No egg was found matching '{$reference}'. Use an egg ID, UUID, exact egg name, or alias (mysql, redis, python, laravel, node, fullstack)."],
+                'egg' => ["No egg was found matching '{$reference}'. Use an egg ID, UUID, exact egg name, or alias (mysql, redis, python, api, laravel, node, php, static, go, java, fullstack, web)."],
             ]);
         }
 

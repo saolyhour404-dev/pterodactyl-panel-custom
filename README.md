@@ -105,18 +105,22 @@ it prompts for a node domain or IP, or press Enter to use the detected public IP
 Existing Panel nodes can also use **Admin → Nodes → Configuration → Generate Token**: the generated command now installs
 Docker + Wings on a fresh VPS and configures that exact node in one command.
 
-## Web app hosting: MySQL, Redis, Python, Node.js, and Laravel
+## Web app hosting: Python, Node.js, Laravel, PHP, Static sites, Go, Java, and more
 
-This build ships six built-in **Web Apps** eggs, seeded automatically on fresh installations (and available with `php artisan db:seed --class=EggSeeder --force` on existing Panels):
+This build ships ten built-in **Web Apps** eggs, seeded automatically on fresh installations (and available with `php artisan db:seed --class=EggSeeder --force` on existing Panels):
 
 - **MySQL (MariaDB 11.4)** — standalone MySQL-compatible database server.
 - **Redis 7** — standalone persistent Redis cache, queue, and key-value server.
-- **Python Web App** — Python 3.12 + FastAPI/Uvicorn runtime (or deploy your own Git project).
+- **Python Web App** — Python 3.12 + FastAPI/Uvicorn runtime (or deploy your own Git project; Django/Flask via `START_COMMAND`).
 - **Node.js Web App** — Node.js 24 + Express/Next.js/Fastify/NestJS runtime with automatic `npm install`/`npm run build` and a starter Express app (or deploy your own Git project).
 - **Laravel Web App** — Laravel served by FrankenPHP with MySQL and optional Redis support.
+- **PHP Web App** — generic PHP 8 + FrankenPHP + Composer runtime for plain PHP apps, PHP APIs, WordPress, Symfony, CodeIgniter, and other Composer projects.
+- **Static Web App** — HTML/CSS/JS, SPA, and docs hosting with Caddy/FrankenPHP, automatic `WEB_ROOT` detection, SPA fallback, and an optional Node.js 24 install/build pipeline.
+- **Go Web App** — Go 1.27 web app / API runtime that builds from source and rebuilds automatically when Go files change.
+- **Java Web App** — Java 21 web app / API runtime supporting plain Java, Maven, and Gradle wrapper projects.
 - **Full-Stack Web App (MySQL + Redis + Python/Laravel)** — one-click all-in-one server with MySQL, Redis, a Python/FastAPI backend, and a Laravel web app on a single allocation port. Use `STACK=node` to run a Node.js 24 web app with the same built-in MySQL and Redis instead.
 
-Create a server with the **Full-Stack Web App** egg, allocate a port, start it, and open `http://<node-ip>:<port>/` for Laravel or `/api/health` for the Python backend (or set `STACK=node` for a Node.js app). The SSO delivery API also accepts `egg: "fullstack"`, `"laravel"`, `"python"`, `"node"`, `"mysql"`, and `"redis"` aliases. See [docs/WEB-APP-DEPLOYMENT.md](docs/WEB-APP-DEPLOYMENT.md) for variables, credentials, routing, separate-egg setups, and troubleshooting.
+All runtime eggs also provide an interactive console shell so you can run commands like `ls`, `npm install puppeteer`, `composer require ...`, or `php artisan ...` directly from the server console. Create a server with the **Full-Stack Web App** egg, allocate a port, start it, and open `http://<node-ip>:<port>/` for Laravel or `/api/health` for the Python backend (or set `STACK=node` for a Node.js app). The SSO delivery API accepts `egg` aliases for every built-in web app, including `"fullstack"`/`"web"`, `"laravel"`, `"python"`, `"api"`, `"node"`, `"php"`, `"static"`, `"go"`, `"java"`, `"mysql"`, and `"redis"`. See [docs/WEB-APP-DEPLOYMENT.md](docs/WEB-APP-DEPLOYMENT.md) for variables, credentials, routing, separate-egg setups, and troubleshooting.
 
 ## GitHub push-to-deploy
 
