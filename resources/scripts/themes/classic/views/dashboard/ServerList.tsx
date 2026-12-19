@@ -17,7 +17,7 @@ import {
 } from '@/sdk';
 import { Slot, View, type ServerListItem, type ServerListModel, type ViewProps } from '@/sdk/theme';
 import BannerCustomizer from '../server/toolkit/BannerCustomizer';
-import { isRemoteImageUrl } from '../server/toolkit/banners';
+import { defaultBannerUrlFor, isDefaultBanner, isRemoteImageUrl } from '../server/toolkit/banners';
 import { useServerCardPreferences } from '../server/toolkit/cardPreferences';
 import { BannerBackdrop, useServerBanner } from '../server/toolkit/ServerBanner';
 import { serverTone } from './status';
@@ -29,6 +29,8 @@ function ServerRow({ item }: { item: ServerListItem }) {
     const { preferences, savePreferences } = useServerCardPreferences(item.uuid);
     const adminBannerUrl =
         [server.attributes.banner_url, server.attributes.egg_banner_url].find(isRemoteImageUrl) ?? null;
+    const defaultBannerUrl = defaultBannerUrlFor(server);
+    const bannerImageUrl = adminBannerUrl ?? (isDefaultBanner(banner, item.uuid) ? defaultBannerUrl : null);
     const tone = serverTone(item.state);
 
     return (
@@ -52,7 +54,7 @@ function ServerRow({ item }: { item: ServerListItem }) {
                 <span data-card-backdrop aria-hidden className='absolute inset-0'>
                     <BannerBackdrop
                         setting={banner}
-                        imageUrl={adminBannerUrl}
+                        imageUrl={bannerImageUrl}
                         className='transition-transform duration-500 ease-out group-hover:scale-[1.02]'
                     />
                 </span>
@@ -90,6 +92,7 @@ function ServerRow({ item }: { item: ServerListItem }) {
                 uuid={item.uuid}
                 serverName={item.name}
                 banner={banner}
+                defaultImageUrl={defaultBannerUrl}
                 bannerLocked={adminBannerUrl !== null}
                 preferences={preferences}
                 onClose={() => setBannerOpen(false)}

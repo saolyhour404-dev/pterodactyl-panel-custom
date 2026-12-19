@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Image as ImageIcon, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
 import { Button, cn, Dialog, Select, Switch, toast } from '@/sdk';
-import { BANNER_PRESETS, MAX_BANNER_BYTES, defaultBannerFor, isImageBanner, type ServerBannerSetting } from './banners';
+import {
+    BANNER_PRESETS,
+    MAX_BANNER_BYTES,
+    defaultBannerFor,
+    isDefaultBanner,
+    isImageBanner,
+    type ServerBannerSetting,
+} from './banners';
 import {
     CARD_LAYOUT_OPTIONS,
     CARD_SURFACE_OPTIONS,
@@ -41,6 +48,7 @@ export default function BannerCustomizer({
     uuid,
     serverName,
     banner,
+    defaultImageUrl = null,
     bannerLocked = false,
     preferences,
     onClose,
@@ -51,6 +59,7 @@ export default function BannerCustomizer({
     uuid: string;
     serverName: string;
     banner: ServerBannerSetting;
+    defaultImageUrl?: string | null;
     bannerLocked?: boolean;
     preferences: ServerCardPreferences;
     onClose: () => void;
@@ -116,6 +125,16 @@ export default function BannerCustomizer({
         setDraftPreferences(DEFAULT_SERVER_CARD_PREFERENCES);
     };
 
+    const isDraftDefault = isDefaultBanner(draft, uuid);
+    const previewImageUrl = isDraftDefault ? defaultImageUrl : null;
+    let previewLabel = `${BANNER_PRESETS.find(({ id }) => id === draft.preset)?.label ?? 'Preset'} preset`;
+
+    if (draft.image) {
+        previewLabel = 'Custom image';
+    } else if (isDraftDefault && defaultImageUrl) {
+        previewLabel = 'Default banner';
+    }
+
     const save = () => {
         if (!bannerLocked && !onChange(draft)) {
             toast.error('The banner could not be saved. Your browser storage may be full.');
@@ -150,12 +169,10 @@ export default function BannerCustomizer({
                 <>
                     <div className='overflow-hidden rounded-xl border border-border'>
                         <div className='relative h-32'>
-                            <BannerBackdrop setting={draft} />
+                            <BannerBackdrop setting={draft} imageUrl={previewImageUrl} />
                             <span className='absolute bottom-3 left-4 inline-flex items-center gap-1.5 rounded-full bg-terminal/70 px-2.5 py-1 text-xs font-medium text-terminal-foreground backdrop-blur-sm'>
                                 <ImageIcon aria-hidden className='size-3.5' />
-                                {draft.image
-                                    ? 'Custom image'
-                                    : `${BANNER_PRESETS.find(({ id }) => id === draft.preset)?.label ?? 'Preset'} preset`}
+                                {previewLabel}
                             </span>
                         </div>
                     </div>

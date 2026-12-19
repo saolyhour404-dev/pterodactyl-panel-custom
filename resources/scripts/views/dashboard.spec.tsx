@@ -167,6 +167,51 @@ it('shows admin server and egg banners before local customization', async () => 
     expect(screen.queryByRole('button', { name: 'Customize banner for Egg only' })).not.toBeInTheDocument();
 });
 
+it('shows a detected-runtime default banner when no admin banner is configured', async () => {
+    const server = createTestServer({
+        identifier: 'survival-default',
+        uuid: '44444444-4444-4444-8444-444444444444',
+        name: 'Survival default',
+        eggTags: ['minecraft', 'paper'],
+    });
+
+    await renderInApp(
+        <ViewFixtureProvider
+            models={{
+                'dashboard.serverList': {
+                    servers: [
+                        {
+                            ...createTestServerCard({
+                                identifier: server.attributes.identifier,
+                                uuid: server.attributes.uuid,
+                                name: server.attributes.name,
+                            }),
+                            server,
+                        },
+                    ],
+                    totals: { servers: 1, runningOnPage: 1, offlineOnPage: 0 },
+                    loading: false,
+                    pagination: { total: 1, count: 1, perPage: 50, currentPage: 1, totalPages: 1 },
+                    scope: 'mine',
+                    canViewOthers: false,
+                    canCreateServers: false,
+                    actions: { setPage: () => {}, setScope: () => {} },
+                },
+            }}
+        >
+            <View name='dashboard.serverList' />
+        </ViewFixtureProvider>
+    );
+
+    const link = await screen.findByRole('link', { name: 'Survival default' });
+
+    expect(link.querySelector('img')).toHaveAttribute(
+        'src',
+        'https://cdn.tepapsor.site/minecraft-key-art-feature.avif'
+    );
+    expect(screen.getByRole('button', { name: 'Customize game card for Survival default' })).toBeInTheDocument();
+});
+
 it('shows the empty state and the dashboard error from fixtures', async () => {
     await renderInApp(
         <ViewFixtureProvider fixtures={{ 'dashboard.serverList': 'empty', 'page.dashboard': 'error' }}>

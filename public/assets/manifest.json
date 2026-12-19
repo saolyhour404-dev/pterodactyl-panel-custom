@@ -2724,7 +2724,7 @@
     "integrity": "sha384-UNySusrtwALJtThilgoUwuYmw0v5+8hqm6F6mJiRCh4ZAF2MoaxteM+CtXuE0HBD"
   },
   "resources/scripts/index.tsx": {
-    "file": "bundle.BL-MB220.js",
+    "file": "bundle.u7B9IIKX.js",
     "name": "main",
     "src": "resources/scripts/index.tsx",
     "isEntry": true,
@@ -2793,7 +2793,7 @@
     "css": [
       "main.DSv4yyhf.css"
     ],
-    "integrity": "sha384-qKW6N4R1X4JD809n0lyWIQgByrF7ado1VXL3PzG/RIZH+06Adi5i9CeCeyIR8iet",
+    "integrity": "sha384-i9jN/oOhFVljuqVAje/5r8+yTNb12+codoK+l/IQZ5jtuBGVgpjWPvJLS+QgHj/Z",
     "cssIntegrity": {
       "main.DSv4yyhf.css": "sha384-5VRL/ODa1c5Zu8DE5rGab4/hIabXhVGvdFY3PgyMm8HiXylIez2Wy8mtGy9aMXD3"
     }
@@ -2917,7 +2917,7 @@
     "integrity": "sha384-v7rbw1Bn+AyjUyhTgiuLKAleaxODtzm8NSW2bqvgCBoHQjyFj4ElogJjo0z4MI6f"
   },
   "resources/scripts/themes/classic/views/dashboard/index.ts": {
-    "file": "dashboard.DYi9ZlQz.js",
+    "file": "dashboard.CkAlK8ZT.js",
     "name": "dashboard",
     "src": "resources/scripts/themes/classic/views/dashboard/index.ts",
     "isDynamicEntry": true,
@@ -2939,7 +2939,7 @@
       "_detect.COuyOf-_.js",
       "_PageStatus.DUxTfGQ1.js"
     ],
-    "integrity": "sha384-l9QqVH5E2a0JBQgYwntMamntDg4KDldLYk/H+Mzh6WnxhbhRX4C5aDffryy1Uvr3"
+    "integrity": "sha384-0uHZXIc0iPfxmGd6uxCnecCW1RDc9eB/pzkcpo0qOZQloeVX/ERcLbWzcpbgTxek"
   },
   "resources/scripts/themes/classic/views/layout/AccountLayout.tsx": {
     "file": "AccountLayout.Ndx_sNIi.js",
