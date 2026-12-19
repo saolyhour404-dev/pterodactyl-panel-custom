@@ -34,6 +34,7 @@ test('built-in web app eggs are valid importable definitions', function (string 
     'mysql' => ['egg-mysql.json', 'MySQL (MariaDB 11.4)', 'ghcr.io/parkervcp/yolks:mariadb_11.4'],
     'redis' => ['egg-redis.json', 'Redis 7', 'ghcr.io/pterodactyl/yolks:redis_7'],
     'python' => ['egg-python-web-app.json', 'Python Web App', 'ghcr.io/pterodactyl/yolks:python_3.12'],
+    'node' => ['egg-nodejs-web-app.json', 'Node.js Web App', 'ghcr.io/pterodactyl/yolks:nodejs_24'],
     'laravel' => ['egg-laravel-web-app.json', 'Laravel Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
     'fullstack' => ['egg-fullstack-web-app.json', 'Full-Stack Web App (MySQL + Redis + Python/Laravel)', 'ghcr.io/parkervcp/yolks:mariadb_11.4'],
 ]);
@@ -49,6 +50,7 @@ test('the web app directory only contains the built-in web app egg definitions',
         'egg-fullstack-web-app.json',
         'egg-laravel-web-app.json',
         'egg-mysql.json',
+        'egg-nodejs-web-app.json',
         'egg-python-web-app.json',
         'egg-redis.json',
     ]);
@@ -62,7 +64,7 @@ test('every SSO egg alias points at a built-in web app egg name', function (): v
     foreach (SsoController::EGG_ALIASES as $target) {
         expect($names)->toContain($target);
     }
-    foreach (['mysql', 'redis', 'python', 'laravel', 'fullstack'] as $alias) {
+    foreach (['mysql', 'redis', 'python', 'node', 'laravel', 'fullstack'] as $alias) {
         expect(array_keys(SsoController::EGG_ALIASES))->toContain($alias);
     }
 });
@@ -84,15 +86,37 @@ test('every web app egg default value passes its own validation rules', function
     }
 });
 
-test('the full stack egg defaults to routing both Laravel and Python', function (): void {
+test('the full stack egg defaults to routing Laravel and Python and supports the node stack', function (): void {
     $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-fullstack-web-app.json')));
 
     $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
 
     expect($variables['STACK']->defaultValue)->toBe('fullstack')
-        ->and($variables['STACK']->rules)->toBe('required|in:fullstack,laravel,python')
+        ->and($variables['STACK']->rules)->toBe('required|in:fullstack,laravel,python,node')
         ->and($variables['MYSQL_DATABASE']->defaultValue)->toBe('app')
         ->and($variables['MYSQL_USER']->defaultValue)->toBe('app')
         ->and($variables['PYTHON_APP']->defaultValue)->toBe('main:app')
-        ->and($variables['AUTO_MIGRATE']->defaultValue)->toBe('1');
+        ->and($variables['NODE_REPO']->defaultValue)->toBe('')
+        ->and($variables['NODE_ENV']->defaultValue)->toBe('production')
+        ->and($variables['AUTO_MIGRATE']->defaultValue)->toBe('1')
+        ->and($egg->scriptInstall)->toContain('STACK="node"')
+        ->and($egg->scriptInstall)->toContain('NODE_START_COMMAND');
+});
+
+test('the node web app egg installs npm dependencies, builds automatically, and starts on the allocation port', function (): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-nodejs-web-app.json')));
+
+    $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
+
+    expect($variables['GIT_REPO']->defaultValue)->toBe('')
+        ->and($variables['NODE_ENV']->defaultValue)->toBe('production')
+        ->and($variables['START_COMMAND']->defaultValue)->toBe('')
+        ->and($variables['BUILD_COMMAND']->defaultValue)->toBe('')
+        ->and($variables['DB_HOST']->defaultValue)->toBe('127.0.0.1')
+        ->and($variables['REDIS_HOST']->defaultValue)->toBe('127.0.0.1')
+        ->and($egg->scriptInstall)->toContain('npm ci --include=dev')
+        ->and($egg->scriptInstall)->toContain('npm run build')
+        ->and($egg->scriptInstall)->toContain('Starter Node.js app')
+        ->and($egg->scriptInstall)->toContain('PORT="${SERVER_PORT:-3000}"')
+        ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
 });

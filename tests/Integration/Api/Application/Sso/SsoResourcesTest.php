@@ -20,6 +20,7 @@ test('sso resources list the built-in web app eggs and their aliases', function 
         ->assertJsonPath('attributes.egg_aliases.mysql', 'MySQL (MariaDB 11.4)')
         ->assertJsonPath('attributes.egg_aliases.redis', 'Redis 7')
         ->assertJsonPath('attributes.egg_aliases.python', 'Python Web App')
+        ->assertJsonPath('attributes.egg_aliases.node', 'Node.js Web App')
         ->assertJsonPath('attributes.egg_aliases.laravel', 'Laravel Web App')
         ->assertJsonPath('attributes.egg_aliases.fullstack', 'Full-Stack Web App (MySQL + Redis + Python/Laravel)');
 
@@ -31,12 +32,15 @@ test('sso resources list the built-in web app eggs and their aliases', function 
         'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'Laravel Web App',
         'MySQL (MariaDB 11.4)',
+        'Node.js Web App',
         'Python Web App',
         'Redis 7',
     ]);
 
     expect($webEggs['Full-Stack Web App (MySQL + Redis + Python/Laravel)']['default_image'])
-        ->toBe('ghcr.io/parkervcp/yolks:mariadb_11.4');
+        ->toBe('ghcr.io/parkervcp/yolks:mariadb_11.4')
+        ->and($webEggs['Node.js Web App']['default_image'])
+        ->toBe('ghcr.io/pterodactyl/yolks:nodejs_24');
 });
 
 test('sso deliver resolves the fullstack alias and provisions the all-in-one web app egg', function (): void {

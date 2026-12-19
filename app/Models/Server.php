@@ -233,6 +233,16 @@ class Server extends Model implements Identifiable
     }
 
     /**
+     * GitHub repositories linked to this server for push-to-deploy.
+     *
+     * @return HasMany<GitHubDeployment, $this>
+     */
+    public function githubDeployments(): HasMany
+    {
+        return $this->hasMany(GitHubDeployment::class);
+    }
+
+    /**
      * Gets the environment variable overrides stored specifically for this server.
      *
      * @return HasMany<ServerVariable, $this>

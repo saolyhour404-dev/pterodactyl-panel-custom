@@ -105,17 +105,22 @@ it prompts for a node domain or IP, or press Enter to use the detected public IP
 Existing Panel nodes can also use **Admin → Nodes → Configuration → Generate Token**: the generated command now installs
 Docker + Wings on a fresh VPS and configures that exact node in one command.
 
-## Web app hosting: MySQL, Redis, Python, and Laravel
+## Web app hosting: MySQL, Redis, Python, Node.js, and Laravel
 
-This build ships five built-in **Web Apps** eggs, seeded automatically on fresh installations (and available with `php artisan db:seed --class=EggSeeder --force` on existing Panels):
+This build ships six built-in **Web Apps** eggs, seeded automatically on fresh installations (and available with `php artisan db:seed --class=EggSeeder --force` on existing Panels):
 
 - **MySQL (MariaDB 11.4)** — standalone MySQL-compatible database server.
 - **Redis 7** — standalone persistent Redis cache, queue, and key-value server.
 - **Python Web App** — Python 3.12 + FastAPI/Uvicorn runtime (or deploy your own Git project).
+- **Node.js Web App** — Node.js 24 + Express/Next.js/Fastify/NestJS runtime with automatic `npm install`/`npm run build` and a starter Express app (or deploy your own Git project).
 - **Laravel Web App** — Laravel served by FrankenPHP with MySQL and optional Redis support.
-- **Full-Stack Web App (MySQL + Redis + Python/Laravel)** — one-click all-in-one server with MySQL, Redis, a Python/FastAPI backend, and a Laravel web app on a single allocation port.
+- **Full-Stack Web App (MySQL + Redis + Python/Laravel)** — one-click all-in-one server with MySQL, Redis, a Python/FastAPI backend, and a Laravel web app on a single allocation port. Use `STACK=node` to run a Node.js 24 web app with the same built-in MySQL and Redis instead.
 
-Create a server with the **Full-Stack Web App** egg, allocate a port, start it, and open `http://<node-ip>:<port>/` for Laravel or `/api/health` for the Python backend. The SSO delivery API also accepts `egg: "fullstack"`, `"laravel"`, `"python"`, `"mysql"`, and `"redis"` aliases. See [docs/WEB-APP-DEPLOYMENT.md](docs/WEB-APP-DEPLOYMENT.md) for variables, credentials, routing, separate-egg setups, and troubleshooting.
+Create a server with the **Full-Stack Web App** egg, allocate a port, start it, and open `http://<node-ip>:<port>/` for Laravel or `/api/health` for the Python backend (or set `STACK=node` for a Node.js app). The SSO delivery API also accepts `egg: "fullstack"`, `"laravel"`, `"python"`, `"node"`, `"mysql"`, and `"redis"` aliases. See [docs/WEB-APP-DEPLOYMENT.md](docs/WEB-APP-DEPLOYMENT.md) for variables, credentials, routing, separate-egg setups, and troubleshooting.
+
+## GitHub push-to-deploy
+
+Each server's **GitHub** page (**Server → GitHub**) connects one or more GitHub repositories to a server folder. On every push to the configured branch the Panel downloads the commit archive and copies its files into the server through Wings; you can also trigger **Deploy now** manually. Connecting a repository with a GitHub token creates the repository webhook automatically (otherwise the page shows the payload URL and secret to add it manually), and recent deployments, failures, and webhook status are shown in the page. See [docs/GITHUB-DEPLOYMENT.md](docs/GITHUB-DEPLOYMENT.md) for token permissions, manual webhook setup, protected files, and troubleshooting.
 
 ## SSO server delivery API (selling website integration)
 

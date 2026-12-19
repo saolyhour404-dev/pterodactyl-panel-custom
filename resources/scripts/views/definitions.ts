@@ -19,6 +19,7 @@ const serverConsole = { load: () => import('./server/console') };
 const databases = { load: () => import('./server/databases') };
 const features = { load: () => import('./server/features') };
 const files = { load: () => import('./server/files') };
+const github = { load: () => import('./server/github') };
 const network = { load: () => import('./server/network') };
 const schedules = { load: () => import('./server/schedules') };
 const settings = { load: () => import('./server/settings') };
@@ -142,6 +143,8 @@ defineView('server.files.details', {
     }),
     ...files,
 });
+defineView('page.server.github', { ...viewPage('page.server.github'), ...github });
+defineView('server.github', { context: 'server', ...github });
 defineView('page.server.files.editor', { ...viewPage('page.server.files.editor'), ...files });
 defineView('server.files.editor', { context: 'server', placeholder: spinner, ...files });
 defineView('server.files.editor.notice', { context: 'server', ...files });

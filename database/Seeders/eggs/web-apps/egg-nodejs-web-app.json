@@ -1,0 +1,182 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-19T00:00:00+00:00",
+    "name": "Node.js Web App",
+    "author": "saolyhour404-dev@users.noreply.github.com",
+    "description": "Node.js 24 web application runtime for Express, Next.js, Fastify, NestJS and other Node projects. Supply a Git repository (GIT_REPO) or leave it blank to get a starter Express app with /api/health, /api/info, MySQL and Redis helpers. Dependencies are installed with npm (or INSTALL_COMMAND), the build script runs automatically when present, and the app is served on the primary allocation port. Point DB_* and REDIS_* at your MySQL and Redis servers (or use the Full-Stack Web App egg with STACK=node for an all-in-one server).",
+    "features": null,
+    "docker_images": {
+        "Node.js 24": "ghcr.io/pterodactyl/yolks:nodejs_24"
+    },
+    "file_denylist": [],
+    "startup": "exec bash /home/container/.pterostack/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"[PteroStack] READY\"}",
+        "logs": "{}",
+        "stop": "^SIGTERM"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Pterodactyl web-app egg installer: Node.js Web App\nset -euo pipefail\n\nSERVER_DIR=\"/mnt/server\"\nBASE_DIR=\"$SERVER_DIR/.pterostack\"\n\nlog() { printf '[install] %s\\n' \"$*\"; }\n\nexport DEBIAN_FRONTEND=noninteractive\nlog \"Installing build prerequisites...\"\napt-get update -qq\napt-get install -y -qq --no-install-recommends ca-certificates curl git unzip build-essential python3 >/dev/null\n\nmkdir -p \"$SERVER_DIR\" \"$BASE_DIR\" \"$BASE_DIR/tmp\"\n\nif [ -n \"${GIT_REPO:-}\" ]; then\n    log \"Cloning ${GIT_REPO}...\"\n    APP_TMP=\"$BASE_DIR/tmp/app-src\"\n    rm -rf \"$APP_TMP\"\n    if [ -n \"${GIT_BRANCH:-}\" ]; then\n        git clone --depth 1 --branch \"$GIT_BRANCH\" \"$GIT_REPO\" \"$APP_TMP\"\n    else\n        git clone --depth 1 \"$GIT_REPO\" \"$APP_TMP\"\n    fi\n    shopt -s dotglob nullglob\n    for entry in \"$APP_TMP\"/*; do\n        name=$(basename \"$entry\")\n        [ \"$name\" = \".pterostack\" ] && continue\n        rm -rf \"${SERVER_DIR:?}/$name\"\n        cp -a \"$entry\" \"$SERVER_DIR/\"\n    done\n    shopt -u dotglob nullglob\n    rm -rf \"$APP_TMP\"\nelse\n    if [ ! -f \"$SERVER_DIR/package.json\" ] && [ ! -f \"$SERVER_DIR/server.js\" ] && [ ! -f \"$SERVER_DIR/index.js\" ] && [ ! -f \"$SERVER_DIR/app.js\" ]; then\n        log \"No GIT_REPO supplied; creating a starter Express app...\"\n        cat > \"$SERVER_DIR/package.json\" <<'JSON'\n{\n  \"name\": \"pterostack-node-app\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Starter Node.js web app created by the Pterodactyl Node.js Web App egg.\",\n  \"main\": \"server.js\",\n  \"scripts\": {\n    \"start\": \"node server.js\"\n  },\n  \"dependencies\": {\n    \"express\": \"^5.1.0\",\n    \"mysql2\": \"^3.14.0\",\n    \"redis\": \"^5.0.0\"\n  }\n}\nJSON\n        cat > \"$SERVER_DIR/server.js\" <<'JS'\n'use strict';\n\nconst express = require('express');\nconst os = require('node:os');\n\nconst app = express();\nconst port = Number(process.env.PORT || process.env.SERVER_PORT || 3000);\n\nconst env = (name, fallback = '') => process.env[name] || fallback;\nconst envInt = (name, fallback) => {\n    const value = Number.parseInt(env(name, String(fallback)), 10);\n    return Number.isFinite(value) ? value : fallback;\n};\n\napp.get('/', (_req, res) => {\n    res.type('html').send(`<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>PteroStack Node.js</title>\n<style>\nbody { font-family: system-ui, sans-serif; margin: 3rem; line-height: 1.5; }\ncode { background: #f2f2f2; padding: .15rem .35rem; border-radius: 4px; }\n</style>\n</head>\n<body>\n<h1>Node.js Web App is running</h1>\n<p>Runtime: <code>Node.js ${process.version}</code></p>\n<ul>\n<li><a href=\"/api/health\">/api/health</a></li>\n<li><a href=\"/api/info\">/api/info</a></li>\n<li><a href=\"/api/db-check\">/api/db-check</a></li>\n<li><a href=\"/api/cache-check\">/api/cache-check</a></li>\n</ul>\n</body>\n</html>`);\n});\n\napp.get('/api/health', (_req, res) => {\n    res.json({ status: 'ok', service: 'node-web-app', time: Math.floor(Date.now() / 1000) });\n});\n\napp.get('/api/info', (_req, res) => {\n    res.json({\n        framework: 'Express',\n        node: process.version,\n        platform: `${os.platform()} ${os.arch()}`,\n        uptimeSeconds: Math.floor(process.uptime()),\n        database: {\n            host: env('DB_HOST', '127.0.0.1'),\n            port: envInt('DB_PORT', 3306),\n            database: env('DB_DATABASE', env('DB_NAME', 'app')),\n            user: env('DB_USERNAME', env('DB_USER', 'app')),\n        },\n        redis: {\n            host: env('REDIS_HOST', '127.0.0.1'),\n            port: envInt('REDIS_PORT', 6379),\n        },\n    });\n});\n\napp.get('/api/db-check', async (_req, res) => {\n    try {\n        const mysql = require('mysql2/promise');\n        const connection = await mysql.createConnection({\n            host: env('DB_HOST', '127.0.0.1'),\n            port: envInt('DB_PORT', 3306),\n            user: env('DB_USERNAME', env('DB_USER', 'app')),\n            password: env('DB_PASSWORD', ''),\n            database: env('DB_DATABASE', env('DB_NAME', 'app')),\n            connectTimeout: 2000,\n        });\n        try {\n            const [rows] = await connection.query('SELECT VERSION() AS version, DATABASE() AS `database`');\n            res.json({ status: 'ok', ...(rows[0] || {}) });\n        } finally {\n            await connection.end();\n        }\n    } catch (error) {\n        res.status(503).json({ status: 'error', detail: error instanceof Error ? error.message : String(error) });\n    }\n});\n\napp.get('/api/cache-check', async (_req, res) => {\n    try {\n        const { createClient } = require('redis');\n        const client = createClient({\n            socket: {\n                host: env('REDIS_HOST', '127.0.0.1'),\n                port: envInt('REDIS_PORT', 6379),\n                connectTimeout: 2000,\n                reconnectStrategy: () => false,\n            },\n            password: env('REDIS_PASSWORD') || undefined,\n        });\n        client.on('error', () => {});\n        await client.connect();\n        try {\n            const pong = await client.ping();\n            const visits = await client.incr('pterostack:visits');\n            res.json({ status: 'ok', pong: pong === 'PONG', visits: Number(visits) });\n        } finally {\n            if (client.isOpen) {\n                await client.quit().catch(() => {});\n            }\n        }\n    } catch (error) {\n        res.status(503).json({ status: 'error', detail: error instanceof Error ? error.message : String(error) });\n    }\n});\n\napp.use((_req, res) => {\n    res.status(404).json({ status: 'error', detail: 'Not found' });\n});\n\napp.listen(port, '0.0.0.0', () => {\n    console.log(`[PteroStack] Starter Node.js app listening on port ${port}`);\n});\nJS\n        cat > \"$SERVER_DIR/README.md\" <<'MD'\n# Node.js Web App (PteroStack)\n\nThis starter Express app was created by the Pterodactyl Node.js Web App egg.\n\n- `server.js` - Express app (`/api/health`, `/api/info`, `/api/db-check`, `/api/cache-check`, `/`)\n- `package.json` - Node.js dependencies, installed with npm into `node_modules`\n- Start command - `npm start` (`node server.js`)\n\nEdit these files from the Panel file manager or upload your own project. If you change\n`package.json` or `package-lock.json`, restart the server and the start script installs the\nnew packages and runs the `build` script when one is defined. Set `GIT_REPO` and reinstall\nthe server to deploy an existing Git repository instead.\nMD\n    else\n        log \"Existing Node.js project found; keeping user files.\"\n    fi\nfi\n\npackage_hash() {\n    local dir=$1\n    {\n        [ -f \"$dir/package.json\" ] && (cd \"$dir\" && sha256sum package.json)\n        [ -f \"$dir/package-lock.json\" ] && (cd \"$dir\" && sha256sum package-lock.json)\n        [ -f \"$dir/npm-shrinkwrap.json\" ] && (cd \"$dir\" && sha256sum npm-shrinkwrap.json)\n        printf '%s\\n' \"install=${INSTALL_COMMAND:-}\" \"build=${BUILD_COMMAND:-}\"\n    } | sha256sum | awk '{print $1}'\n}\n\nif [ -f \"$SERVER_DIR/package.json\" ]; then\n    log \"Installing Node.js dependencies...\"\n    cd \"$SERVER_DIR\"\n    export NODE_ENV=\"${NODE_ENV:-production}\"\n    if [ -n \"${INSTALL_COMMAND:-}\" ]; then\n        log \"Running custom install command...\"\n        bash -c \"$INSTALL_COMMAND\"\n    elif [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then\n        npm ci --include=dev --no-audit --no-fund\n    else\n        npm install --include=dev --no-audit --no-fund\n    fi\n\n    if [ \"${BUILD_COMMAND:-}\" = \"none\" ] || [ \"${BUILD_COMMAND:-}\" = \"-\" ]; then\n        log \"Skipping build step because BUILD_COMMAND disables it.\"\n    elif [ -n \"${BUILD_COMMAND:-}\" ]; then\n        log \"Running custom build command...\"\n        bash -c \"$BUILD_COMMAND\"\n    elif node -e 'const p=require(\"./package.json\"); process.exit(p.scripts && p.scripts.build ? 0 : 1)'; then\n        log \"Running npm run build...\"\n        npm run build\n    fi\n\n    mkdir -p \"$SERVER_DIR/node_modules\"\n    package_hash \"$SERVER_DIR\" > \"$BASE_DIR/node-deps.sha256\"\n    chmod 666 \"$BASE_DIR/node-deps.sha256\"\nelse\n    log \"No package.json found; skipping dependency installation.\"\nfi\n\ncat > \"$BASE_DIR/start.sh\" <<'START_SCRIPT'\n#!/bin/bash\n# Pterodactyl web-app runtime: Node.js Web App\nset -Eeuo pipefail\n\ncd /home/container\nBASE_DIR=\"/home/container/.pterostack\"\nPORT=\"${SERVER_PORT:-3000}\"\nexport PORT\nexport NODE_ENV=\"${NODE_ENV:-production}\"\nexport HOST=\"${HOST:-0.0.0.0}\"\nexport DB_HOST=\"${DB_HOST:-127.0.0.1}\"\nexport DB_PORT=\"${DB_PORT:-3306}\"\nexport DB_DATABASE=\"${DB_DATABASE:-app}\"\nexport DB_NAME=\"${DB_NAME:-$DB_DATABASE}\"\nexport DB_USERNAME=\"${DB_USERNAME:-app}\"\nexport DB_USER=\"${DB_USER:-$DB_USERNAME}\"\nexport DB_PASSWORD=\"${DB_PASSWORD:-}\"\nexport REDIS_HOST=\"${REDIS_HOST:-127.0.0.1}\"\nexport REDIS_PORT=\"${REDIS_PORT:-6379}\"\nexport REDIS_PASSWORD=\"${REDIS_PASSWORD:-}\"\nexport PATH=\"/home/container/node_modules/.bin:/home/container/.pterostack/node/bin:$PATH\"\n\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ] && [ -d /home/container/.git ] && [ -n \"${GIT_REPO:-}\" ]; then\n    echo \"[PteroStack] Pulling latest application code...\"\n    git -C /home/container pull --ff-only || echo \"[PteroStack] WARNING: git pull failed; continuing with the current files.\"\nfi\n\nHASH_FILE=\"$BASE_DIR/node-deps.sha256\"\npackage_hash() {\n    {\n        [ -f /home/container/package.json ] && (cd /home/container && sha256sum package.json)\n        [ -f /home/container/package-lock.json ] && (cd /home/container && sha256sum package-lock.json)\n        [ -f /home/container/npm-shrinkwrap.json ] && (cd /home/container && sha256sum npm-shrinkwrap.json)\n        printf '%s\\n' \"install=${INSTALL_COMMAND:-}\" \"build=${BUILD_COMMAND:-}\"\n    } | sha256sum | awk '{print $1}'\n}\n\nif [ -f /home/container/package.json ]; then\n    WANT_HASH=$(package_hash)\n    HAVE_HASH=\"\"\n    [ -f \"$HASH_FILE\" ] && HAVE_HASH=$(cat \"$HASH_FILE\" 2>/dev/null || true)\n    if [ \"$WANT_HASH\" != \"$HAVE_HASH\" ] || [ ! -d /home/container/node_modules ]; then\n        echo \"[PteroStack] Installing Node.js dependencies...\"\n        if [ -n \"${INSTALL_COMMAND:-}\" ]; then\n            if ! bash -c \"$INSTALL_COMMAND\"; then\n                echo \"[PteroStack] ERROR: INSTALL_COMMAND failed.\"\n                exit 1\n            fi\n        elif [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then\n            if ! npm ci --include=dev --no-audit --no-fund; then\n                echo \"[PteroStack] ERROR: npm ci failed. Check package.json and package-lock.json, or set INSTALL_COMMAND.\"\n                exit 1\n            fi\n        else\n            if ! npm install --include=dev --no-audit --no-fund; then\n                echo \"[PteroStack] ERROR: npm install failed. Check package.json or set INSTALL_COMMAND.\"\n                exit 1\n            fi\n        fi\n\n        if [ \"${BUILD_COMMAND:-}\" = \"none\" ] || [ \"${BUILD_COMMAND:-}\" = \"-\" ]; then\n            echo \"[PteroStack] Skipping build step because BUILD_COMMAND disables it.\"\n        elif [ -n \"${BUILD_COMMAND:-}\" ]; then\n            echo \"[PteroStack] Running custom build command...\"\n            if ! bash -c \"$BUILD_COMMAND\"; then\n                echo \"[PteroStack] ERROR: BUILD_COMMAND failed.\"\n                exit 1\n            fi\n        elif node -e 'const p=require(\"./package.json\"); process.exit(p.scripts && p.scripts.build ? 0 : 1)'; then\n            echo \"[PteroStack] Running npm run build...\"\n            if ! npm run build; then\n                echo \"[PteroStack] ERROR: Build failed. Set BUILD_COMMAND=none to skip building or set a custom BUILD_COMMAND.\"\n                exit 1\n            fi\n        fi\n\n        mkdir -p /home/container/node_modules\n        package_hash > \"$HASH_FILE\" || true\n    fi\nfi\n\nfind_default_start() {\n    if [ -f /home/container/package.json ]; then\n        if node -e 'const p=require(\"/home/container/package.json\"); process.exit(p.scripts && p.scripts.start ? 0 : 1)'; then\n            printf '%s' \"npm\"\n            return\n        fi\n        local main\n        main=$(node -e 'try { const p=require(\"/home/container/package.json\"); if (typeof p.main === \"string\" && p.main.trim() !== \"\") console.log(p.main.trim()); } catch {}' 2>/dev/null || true)\n        if [ -n \"$main\" ] && [ -f \"/home/container/$main\" ]; then\n            printf '%s' \"node:$main\"\n            return\n        fi\n    fi\n    local candidate\n    for candidate in server.js index.js app.js main.js src/index.js src/server.js dist/server.js dist/index.js; do\n        if [ -f \"/home/container/$candidate\" ]; then\n            printf '%s' \"node:$candidate\"\n            return\n        fi\n    done\n    printf ''\n}\n\nAPP_PID=\"\"\ncleanup() {\n    if [ -n \"$APP_PID\" ] && kill -0 \"$APP_PID\" 2>/dev/null; then\n        kill -TERM \"$APP_PID\" 2>/dev/null || true\n        for _ in $(seq 1 40); do\n            kill -0 \"$APP_PID\" 2>/dev/null || break\n            sleep 0.25\n        done\n        kill -KILL \"$APP_PID\" 2>/dev/null || true\n        wait \"$APP_PID\" 2>/dev/null || true\n    fi\n}\ntrap cleanup EXIT\ntrap 'exit 0' TERM INT\n\necho \"[PteroStack] Starting Node.js web app on port ${PORT}...\"\nif [ -n \"${START_COMMAND:-}\" ]; then\n    echo \"[PteroStack] Custom start command: ${START_COMMAND}\"\n    bash -c \"$START_COMMAND\" &\nelse\n    DEFAULT_START=$(find_default_start)\n    if [ -z \"$DEFAULT_START\" ]; then\n        echo \"[PteroStack] ERROR: No start script, main entry, or common Node.js entry file was found. Set START_COMMAND to your app command.\"\n        exit 1\n    fi\n    if [ \"$DEFAULT_START\" = \"npm\" ]; then\n        echo \"[PteroStack] Starting npm start on port ${PORT}...\"\n        npm start &\n    else\n        ENTRY_FILE=\"${DEFAULT_START#node:}\"\n        echo \"[PteroStack] Starting ${ENTRY_FILE} on port ${PORT}...\"\n        node \"$ENTRY_FILE\" &\n    fi\nfi\nAPP_PID=$!\n\nREADY=0\nfor _ in $(seq 1 240); do\n    if ! kill -0 \"$APP_PID\" 2>/dev/null; then\n        echo \"[PteroStack] ERROR: The application exited before opening port ${PORT}.\"\n        wait \"$APP_PID\" || true\n        exit 1\n    fi\n    if (echo >/dev/tcp/127.0.0.1/\"$PORT\") >/dev/null 2>&1; then\n        READY=1\n        break\n    fi\n    sleep 0.5\ndone\n\nif [ \"$READY\" -ne 1 ]; then\n    echo \"[PteroStack] ERROR: The application did not start listening on port ${PORT} in time.\"\n    exit 1\nfi\n\necho \"[PteroStack] Node.js web app is listening on port ${PORT}.\"\necho \"[PteroStack] READY\"\n\nwait \"$APP_PID\"\nSTART_SCRIPT\n\nrm -rf \"$BASE_DIR/tmp\" || true\nchmod 777 \"$SERVER_DIR\" \"$BASE_DIR\" \"$BASE_DIR/start.sh\"\nif [ -f \"$BASE_DIR/node-deps.sha256\" ]; then chmod 666 \"$BASE_DIR/node-deps.sha256\"; fi\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type d -exec chmod 777 {} + 2>/dev/null || true\nfind \"$SERVER_DIR\" -path \"$SERVER_DIR/.pterostack\" -prune -o -type f -exec chmod a+rw {} + 2>/dev/null || true\n\nlog \"Installation complete. Node.js project files are in /home/container.\"\n",
+            "container": "node:24-bookworm-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git Repository",
+            "description": "Optional HTTPS Git repository to clone into /home/container (for example https://github.com/you/app). Leave blank to use the starter Express app.",
+            "env_variable": "GIT_REPO",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Branch",
+            "description": "Optional branch or tag to clone from GIT_REPO. Leave blank for the default branch.",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "1 = run git pull --ff-only on server start when deployed from GIT_REPO. 0 = disabled.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Node Environment",
+            "description": "NODE_ENV exposed to your app (default: production).",
+            "env_variable": "NODE_ENV",
+            "default_value": "production",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Start Command",
+            "description": "Optional custom command run from /home/container (for example node dist/server.js or next start -p $PORT). PORT and SERVER_PORT are set to the allocation port. Leave blank to run npm start or automatically detect server.js/index.js/app.js.",
+            "env_variable": "START_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Install Command",
+            "description": "Optional command run from /home/container when package.json or package-lock.json changes. Leave blank to use npm ci (when a lockfile exists) or npm install automatically.",
+            "env_variable": "INSTALL_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Build Command",
+            "description": "Optional build command run after installing dependencies. Leave blank to run npm run build automatically when package.json defines a build script; set to none to skip building.",
+            "env_variable": "BUILD_COMMAND",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:2000",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Host",
+            "description": "MySQL host exposed to your app as DB_HOST. Use your MySQL server node IP or hostname.",
+            "env_variable": "DB_HOST",
+            "default_value": "127.0.0.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Port",
+            "description": "MySQL port exposed to your app as DB_PORT (the MySQL server allocation port).",
+            "env_variable": "DB_PORT",
+            "default_value": "3306",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Name",
+            "description": "Database name exposed as DB_DATABASE (and DB_NAME).",
+            "env_variable": "DB_DATABASE",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database User",
+            "description": "Database user exposed as DB_USERNAME (and DB_USER).",
+            "env_variable": "DB_USERNAME",
+            "default_value": "app",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Database Password",
+            "description": "Database password exposed as DB_PASSWORD.",
+            "env_variable": "DB_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Host",
+            "description": "Redis host exposed to your app as REDIS_HOST.",
+            "env_variable": "REDIS_HOST",
+            "default_value": "127.0.0.1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:191",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Port",
+            "description": "Redis port exposed to your app as REDIS_PORT (the Redis server allocation port).",
+            "env_variable": "REDIS_PORT",
+            "default_value": "6379",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis Password",
+            "description": "Redis password exposed as REDIS_PASSWORD.",
+            "env_variable": "REDIS_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        }
+    ]
+}

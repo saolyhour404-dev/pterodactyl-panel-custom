@@ -31,12 +31,18 @@ final readonly class FilesClient
         return $response->body();
     }
 
-    public function putContent(string $path, string $content): Response
+    public function putContent(string $path, string $content, ?int $timeout = null): Response
     {
-        return $this->connection->request('POST', "/api/servers/{$this->uuid}/files/write", [
+        $options = [
             'query' => ['file' => $path],
             'body' => $content,
-        ]);
+        ];
+
+        if ($timeout !== null) {
+            $options['timeout'] = $timeout;
+        }
+
+        return $this->connection->request('POST', "/api/servers/{$this->uuid}/files/write", $options);
     }
 
     /** @return list<DaemonFileObject> */

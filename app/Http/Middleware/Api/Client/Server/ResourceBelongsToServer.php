@@ -12,6 +12,7 @@ use Pterodactyl\Http\Concerns\ResolvesRequestContext;
 use Pterodactyl\Models\Allocation;
 use Pterodactyl\Models\Backup;
 use Pterodactyl\Models\Database;
+use Pterodactyl\Models\GitHubDeployment;
 use Pterodactyl\Models\Schedule;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\Subuser;
@@ -59,6 +60,7 @@ class ResourceBelongsToServer
                 case Allocation::class:
                 case Backup::class:
                 case Database::class:
+                case GitHubDeployment::class:
                 case Schedule::class:
                 case Subuser::class:
                     throw_if($model->server_id !== $server->id, $exception);

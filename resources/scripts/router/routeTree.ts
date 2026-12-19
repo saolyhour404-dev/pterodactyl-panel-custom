@@ -64,6 +64,7 @@ import { selectServerPermissions, serverQueryOptions } from '@/api/server/querie
 import { serverBackupsQueryOptions } from '@/api/server/backups/queries';
 import { serverDatabasesQueryOptions } from '@/api/server/databases/queries';
 import { serverAllocationsQueryOptions } from '@/api/server/network/queries';
+import { githubDeploymentsQueryOptions } from '@/api/server/github/queries';
 import { serverStartupQueryOptions } from '@/api/server/startup/queries';
 import { serverScheduleQueryOptions, serverSchedulesQueryOptions } from '@/api/server/schedules/queries';
 import { serverSubusersQueryOptions } from '@/api/server/users/queries';
@@ -279,6 +280,19 @@ const serverChildren = [
         path: 'files/$action',
         beforeLoad: requireServerPermission('file.*'),
         component: pageRoute('page.server.files.editor', 'file.*', FileEditorFrame),
+    }),
+    createRoute({
+        getParentRoute: () => serverRoute,
+        path: 'github',
+        staticData: { nav: { label: 'GitHub', permission: 'file.*', icon: 'git-branch' } },
+        beforeLoad: requireServerPermission('file.*'),
+        loader: async ({ context }) => {
+            await context.queryClient.ensureQueryData({
+                ...githubDeploymentsQueryOptions(context.serverUuid),
+                revalidateIfStale: true,
+            });
+        },
+        component: pageRoute('page.server.github', 'file.*'),
     }),
     createRoute({
         getParentRoute: () => serverRoute,

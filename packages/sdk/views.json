@@ -567,6 +567,20 @@
             "export": "default"
         }
     },
+    "page.server.github": {
+        "kind": "page",
+        "context": "server",
+        "slots": [],
+        "fixtures": [
+            "default",
+            "loading",
+            "error"
+        ],
+        "classic": {
+            "file": "views/server/github/GitHubPage.tsx",
+            "export": "default"
+        }
+    },
     "page.server.network": {
         "kind": "page",
         "context": "server",
@@ -969,6 +983,25 @@
         "fixtures": [],
         "classic": {
             "file": "views/server/files/FileManagerToolbar.tsx",
+            "export": "default"
+        }
+    },
+    "server.github": {
+        "kind": "block",
+        "context": "server",
+        "slots": [],
+        "fixtures": [
+            "default",
+            "multiple",
+            "empty",
+            "readOnly",
+            "manualWebhook",
+            "webhookError",
+            "failed",
+            "deploying"
+        ],
+        "classic": {
+            "file": "views/server/github/GitHubManager.tsx",
             "export": "default"
         }
     },

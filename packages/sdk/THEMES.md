@@ -1508,6 +1508,7 @@ the view's layers; a page's **engine slots** are rendered around it by the engin
 | `page.server.databases` | server | `PageStatusModel` |  |  | `server.databases.before` `server.databases.after` | default, loading, error |
 | `page.server.files` | server | `PageStatusModel` |  | `server.files.before` `server.files.after` |  | default, loading, error |
 | `page.server.files.editor` | server | `FileEditorPageModel` |  |  | `server.files.editor.before` `server.files.editor.after` | file, new, loading, error |
+| `page.server.github` | server | `PageStatusModel` |  |  |  | default, loading, error |
 | `page.server.network` | server | `PageStatusModel` |  |  | `server.network.before` `server.network.after` | default, loading, error |
 | `page.server.schedules` | server | `PageStatusModel` |  |  | `server.schedules.before` `server.schedules.after` | default, loading, error |
 | `page.server.schedules.detail` | server | `PageStatusModel` |  |  | `server.schedules.detail.before` `server.schedules.detail.after` | default, loading, error |
@@ -1556,6 +1557,7 @@ the view's layers; a page's **engine slots** are rendered around it by the engin
 | `server.files.manager.list` | server | `FileManagerModel` | `model: FileManagerModel` | `server.files.rowActions` |  |
 | `server.files.manager.selection` | server | `FileManagerModel` | `model: FileManagerModel` | `server.files.selectionActions` |  |
 | `server.files.manager.toolbar` | server | `FileManagerModel` | `model: FileManagerModel` | `server.files.toolbar` |  |
+| `server.github` | server | `ServerGitHubModel` |  |  | default, multiple, empty, readOnly, manualWebhook, webhookError, failed, deploying |
 | `server.graphs` | server | `ServerGraphsModel` |  |  | running, offline |
 | `server.power` | server | `ServerPowerModel` |  | `server.console.power.before` `server.console.power.after` | running, offline, starting, stopping, disconnected, noPermission |
 | `server.reinstall` | server | `ServerReinstallModel` |  |  | default, skipped, denied |

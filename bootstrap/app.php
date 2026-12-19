@@ -22,6 +22,7 @@ use Pterodactyl\Console\Scheduler;
 use Pterodactyl\Exceptions\ApiErrorResponse;
 use Pterodactyl\Exceptions\DisplayException;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Http\Controllers\Api\GitHub\GitHubWebhookController;
 use Pterodactyl\Http\Middleware\Activity\TrackAPIKey;
 use Pterodactyl\Http\Middleware\Api\Admin\AuthenticateAdmin;
 use Pterodactyl\Http\Middleware\Api\Application\AuthenticateApplicationUser;
@@ -65,12 +66,23 @@ $app = Application::configure(basePath: $_ENV['APP_BASE_PATH'] ?? dirname(__DIR_
                 ->prefix('/api/admin')
                 ->scopeBindings()
                 ->group(base_path('routes/api-admin.php'));
+
+            Route::middleware(['client-api', 'throttle:api.client'])
+                ->prefix('/api/github')
+                ->scopeBindings()
+                ->group(base_path('routes/api-github.php'));
         });
 
         Route::middleware('daemon')
             ->prefix('/api/remote')
             ->scopeBindings()
             ->group(base_path('routes/api-remote.php'));
+
+        // Stateless endpoint called by GitHub on repository pushes. Authenticity is verified
+        // with each deployment's HMAC secret inside the controller, not a Panel session.
+        Route::post('/api/github/webhook/{key}', GitHubWebhookController::class)
+            ->where('key', '[A-Za-z0-9]{32,64}')
+            ->name('github.webhook');
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SetSecurityHeaders::class);
@@ -81,7 +93,7 @@ $app = Application::configure(basePath: $_ENV['APP_BASE_PATH'] ?? dirname(__DIR_
             fn (Request $request): bool => $request->is('api/client/servers/*/files', 'api/client/servers/*/files/*'),
         ]);
 
-        $middleware->preventRequestForgery(except: ['remote/*', 'daemon/*']);
+        $middleware->preventRequestForgery(except: ['remote/*', 'daemon/*', 'api/github/webhook/*']);
 
         $middleware->redirectGuestsTo('/auth/login');
 

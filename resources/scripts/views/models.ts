@@ -13,6 +13,7 @@ export type * from './server/console';
 export type * from './server/databases';
 export type * from './server/features';
 export type * from './server/files';
+export type * from './server/github';
 export type * from './server/network';
 export type * from './server/schedules';
 export type * from './server/settings';

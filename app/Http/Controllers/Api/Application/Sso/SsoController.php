@@ -40,6 +40,11 @@ class SsoController extends ApplicationApiController
         'laravel' => 'Laravel Web App',
         'laravel-web' => 'Laravel Web App',
         'laravel-web-app' => 'Laravel Web App',
+        'node' => 'Node.js Web App',
+        'nodejs' => 'Node.js Web App',
+        'node-web' => 'Node.js Web App',
+        'node-web-app' => 'Node.js Web App',
+        'nodejs-web-app' => 'Node.js Web App',
         'fullstack' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'full-stack' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
         'fullstack-web-app' => 'Full-Stack Web App (MySQL + Redis + Python/Laravel)',
@@ -333,7 +338,7 @@ class SsoController extends ApplicationApiController
         if (! $egg) {
             $reference = $eggId !== null && $eggId !== '' ? (string) $eggId : (string) $request->input('egg');
             throw ValidationException::withMessages([
-                'egg' => ["No egg was found matching '{$reference}'. Use an egg ID, UUID, exact egg name, or alias (mysql, redis, python, laravel, fullstack)."],
+                'egg' => ["No egg was found matching '{$reference}'. Use an egg ID, UUID, exact egg name, or alias (mysql, redis, python, laravel, node, fullstack)."],
             ]);
         }
 
