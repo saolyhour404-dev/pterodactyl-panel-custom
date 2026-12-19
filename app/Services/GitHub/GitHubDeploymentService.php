@@ -527,6 +527,7 @@ final readonly class GitHubDeploymentService
             $prefix = '';
             $firstName = $source->getNameIndex(0);
             if (is_string($firstName)) {
+                $firstName = str_replace('\\', '/', $firstName);
                 $slash = mb_strpos($firstName, '/');
                 if ($slash !== false) {
                     $prefix = mb_substr($firstName, 0, $slash + 1);

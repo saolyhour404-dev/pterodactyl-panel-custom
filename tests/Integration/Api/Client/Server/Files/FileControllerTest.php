@@ -9,6 +9,7 @@ use Pterodactyl\Enum\Permissions;
 use Pterodactyl\Events\ActivityLogged;
 use Pterodactyl\Tests\Integration\Api\Client\ClientApiIntegrationTestCase;
 use Pterodactyl\Tests\Support\Fakes\FakeDaemonFile;
+use ZipArchive;
 
 uses(ClientApiIntegrationTestCase::class);
 const FILE_CONTROLLER_FILE_OBJECT = ['name' => 'test.txt', 'mode' => '-rw-r--r--', 'mode_bits' => '0644', 'size' => 100, 'file' => true, 'symlink' => false, 'mime' => 'text/plain', 'created' => '2024-01-01T00:00:00Z', 'modified' => '2024-01-01T00:00:00Z'];
@@ -142,6 +143,104 @@ test('decompress requires both create and update permission', function (Permissi
     $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/', 'file' => 'archive.tar.gz'])->assertForbidden();
     expect($fake->callsFor('decompressFile'))->toBeEmpty();
 })->with(['create only' => Permissions::FileCreate, 'update only' => Permissions::FileUpdate]);
+test('windows zip archives are normalized before they are decompressed', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->content = archiveWithEntries([
+        '_next\\static\\chunks\\app.js' => 'console.log(1);',
+        '_next\\data\\config.json' => '{}',
+        '_next\\cache\\' => '',
+    ]);
+
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/', 'file' => 'build.zip'])->assertNoContent();
+
+    $fake->assertContentFetched('/build.zip');
+    $writes = $fake->callsFor('putContent');
+    expect($writes)->toHaveCount(1)
+        ->and($writes[0]['path'])->toStartWith('/.pterodactyl-normalized-')
+        ->and($writes[0]['path'])->toEndWith('.zip');
+
+    $temporary = mb_substr((string) $writes[0]['path'], 1);
+    $fake->assertFileDecompressed('/', $temporary);
+    expect($fake->callsFor('deleteFiles'))->toHaveCount(1)
+        ->and($fake->callsFor('deleteFiles')[0]['root'])->toBe('/')
+        ->and($fake->callsFor('deleteFiles')[0]['files'])->toBe([$temporary]);
+
+    $archivePath = tempnam(sys_get_temp_dir(), 'normalized-zip-');
+    file_put_contents($archivePath, (string) $writes[0]['content']);
+    $zip = new ZipArchive;
+    expect($zip->open($archivePath))->toBeTrue();
+    $names = [];
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $names[] = (string) $zip->getNameIndex($i);
+    }
+    sort($names);
+    $contents = $zip->getFromName('_next/static/chunks/app.js');
+    $zip->close();
+    @unlink($archivePath);
+
+    expect($names)->toBe(['_next/cache/', '_next/data/config.json', '_next/static/chunks/app.js'])
+        ->and($contents)->toBe('console.log(1);');
+});
+test('zip archives with forward-slash paths decompress directly', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->content = archiveWithEntries([
+        '_next/static/chunks/app.js' => 'console.log(1);',
+    ]);
+
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/site', 'file' => 'build.zip'])->assertNoContent();
+
+    $fake->assertContentFetched('/site/build.zip');
+    $fake->assertFileDecompressed('/site', 'build.zip');
+    expect($fake->callsFor('putContent'))->toBeEmpty()
+        ->and($fake->callsFor('deleteFiles'))->toBeEmpty();
+});
+test('windows zip archives in a subdirectory are normalized before they are decompressed', function (): void {
+    [$user, $server] = $this->generateTestAccount([Permissions::FileCreate->value, Permissions::FileUpdate->value]);
+    $fake = new FakeDaemonFile;
+    $fake->content = archiveWithEntries([
+        'assets\\app.js' => 'console.log(1);',
+    ]);
+
+    $this->actingAs($user)->postJson($this->link($server, '/files/decompress'), ['root' => '/site', 'file' => 'build.zip'])->assertNoContent();
+
+    $fake->assertContentFetched('/site/build.zip');
+    $writes = $fake->callsFor('putContent');
+    expect($writes)->toHaveCount(1)
+        ->and($writes[0]['path'])->toStartWith('/site/.pterodactyl-normalized-');
+    $temporary = basename((string) $writes[0]['path']);
+    $fake->assertFileDecompressed('/site', $temporary);
+    expect($fake->callsFor('deleteFiles'))->toHaveCount(1)
+        ->and($fake->callsFor('deleteFiles')[0]['root'])->toBe('/site')
+        ->and($fake->callsFor('deleteFiles')[0]['files'])->toBe([$temporary]);
+});
+
+/**
+ * Build a zip archive with exactly the given entry names and contents.
+ *
+ * @param  array<string, string>  $entries
+ */
+function archiveWithEntries(array $entries): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'controller-zip-');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    foreach ($entries as $name => $contents) {
+        if (str_ends_with($name, '\\')) {
+            $zip->addEmptyDir(mb_substr($name, 0, -1));
+
+            continue;
+        }
+
+        $zip->addFromString($name, $contents);
+    }
+    $zip->close();
+    $bytes = (string) file_get_contents($path);
+    @unlink($path);
+
+    return $bytes;
+}
 test('files can be deleted', function (): void {
     [$user, $server] = $this->generateTestAccount([Permissions::FileDelete->value]);
     $fake = new FakeDaemonFile;
