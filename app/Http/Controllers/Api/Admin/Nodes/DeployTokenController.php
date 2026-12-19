@@ -17,6 +17,7 @@ use Pterodactyl\Http\Requests\Api\Admin\Nodes\DeployTokenRequest;
 use Pterodactyl\Models\ApiKey;
 use Pterodactyl\Models\Node;
 use Pterodactyl\Services\Acl\Api\AdminAcl;
+use Pterodactyl\Services\Nodes\NodeDeployKey;
 use UnexpectedValueException;
 
 #[Group('Admin API', 'Root administrator endpoints for managing panel configuration and resources.')]
@@ -26,6 +27,7 @@ class DeployTokenController extends AdminApiController
     private const array DEPLOY_TOKEN_EXAMPLE = [
         'node' => 1,
         'token' => 'ptla_1234567890abcdef',
+        'deploy_key' => 'ptdeploy_aHR0cHM6Ly9wYW5lbC5leGFtcGxlLmNvbQpwdGxhXzEyMzQ1Njc4OTBhYmNkZWY',
         'panel_url' => 'https://panel.example.com',
         'allow_insecure' => false,
         'name' => 'Node 1',
@@ -80,10 +82,14 @@ class DeployTokenController extends AdminApiController
         $token = Crypt::decrypt($key->token);
         throw_unless(is_string($token), UnexpectedValueException::class, 'The decrypted API key must be a string.');
 
+        $apiKey = $key->identifier.$token;
+        $panelUrl = mb_rtrim(config()->string('app.url'), '/');
+
         return new JsonResponse([
             'node' => $node->id,
-            'token' => $key->identifier.$token,
-            'panel_url' => config('app.url'),
+            'token' => $apiKey,
+            'deploy_key' => NodeDeployKey::encode($panelUrl, $apiKey),
+            'panel_url' => $panelUrl,
             'allow_insecure' => config('app.debug'),
             'name' => $node->name,
             'fqdn' => $node->fqdn,

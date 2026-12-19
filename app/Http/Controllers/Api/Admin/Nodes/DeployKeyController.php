@@ -8,17 +8,18 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Crypt;
 use Pterodactyl\Contracts\Api\CreatesApiKeys;
 use Pterodactyl\Http\Controllers\Api\Admin\AdminApiController;
+use Pterodactyl\Http\Requests\Api\Admin\Nodes\DeployKeyRequest;
 use Pterodactyl\Models\ApiKey;
 use Pterodactyl\Services\Acl\Api\AdminAcl;
+use Pterodactyl\Services\Nodes\NodeDeployKey;
 use UnexpectedValueException;
 
 class DeployKeyController extends AdminApiController
 {
-    private const string NODE_INSTALLER_URL = 'https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh';
-
     /**
      * Create or reuse an application API key that can create new nodes and return a
-     * ready one-command installer (Panel URL and token already included).
+     * ready one-command installer. The deploy key embeds the Panel URL, so the
+     * command only needs --api-key and no --panel-url flag.
      */
     public function __invoke(DeployKeyRequest $request, CreatesApiKeys $keyCreator): JsonResponse
     {
@@ -56,17 +57,14 @@ class DeployKeyController extends AdminApiController
 
         $token = $key->identifier.$secret;
         $panelUrl = mb_rtrim(config()->string('app.url'), '/');
+        $deployKey = NodeDeployKey::encode($panelUrl, $token);
 
         return new JsonResponse([
             'token' => $token,
+            'deploy_key' => $deployKey,
             'panel_url' => $panelUrl,
             'allow_insecure' => (bool) config('app.debug'),
-            'command' => sprintf(
-                'curl -fsSL %s | sudo bash -s -- --panel-url %s --api-key %s',
-                self::NODE_INSTALLER_URL,
-                $panelUrl,
-                $token,
-            ),
+            'command' => NodeDeployKey::command($deployKey, (bool) config('app.debug')),
         ]);
     }
 }

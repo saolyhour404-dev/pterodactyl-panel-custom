@@ -105,6 +105,7 @@ export type NodeUtilization = AdminGetNodeUtilizationResponse;
 
 export interface NewNodeDeployKey {
     token: string;
+    deploy_key: string;
     panel_url: string;
     allow_insecure: boolean;
     command: string;

@@ -2173,6 +2173,7 @@ class PterodactylOpenApiGenerator extends OpenApiGenerator
         return PterodactylDocumentation::schemaForValue([
             'node' => 1,
             'token' => 'ptla_1234567890abcdef',
+            'deploy_key' => 'ptdeploy_aHR0cHM6Ly9wYW5lbC5leGFtcGxlLmNvbQpwdGxhXzEyMzQ1Njc4OTBhYmNkZWY',
             'panel_url' => 'https://panel.example.com',
             'allow_insecure' => false,
         ]);

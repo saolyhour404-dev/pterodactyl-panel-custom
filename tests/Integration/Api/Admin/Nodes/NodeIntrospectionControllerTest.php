@@ -11,6 +11,7 @@ use Pterodactyl\Models\ApiKey;
 use Pterodactyl\Models\Location;
 use Pterodactyl\Models\Node;
 use Pterodactyl\Services\Acl\Api\AdminAcl;
+use Pterodactyl\Services\Nodes\NodeDeployKey;
 use Pterodactyl\Tests\Integration\Api\Admin\AdminApiIntegrationTestCase;
 use Pterodactyl\Tests\Support\Fakes\FakeDaemonConfiguration;
 
@@ -42,7 +43,7 @@ test('deploy token creates key', function () {
     $this->assertDatabaseMissing('api_keys', ['user_id' => $this->getAdminUser()->id, 'key_type' => ApiKey::TYPE_APPLICATION, 'r_nodes' => 3]);
     $response = $this->postJson(route('api.admin.nodes.deploy-token', ['node' => $node->id]));
     $response->assertStatus(Response::HTTP_OK);
-    $response->assertJsonStructure(['node', 'token', 'panel_url', 'allow_insecure']);
+    $response->assertJsonStructure(['node', 'token', 'deploy_key', 'panel_url', 'allow_insecure']);
     $response->assertJsonPath('node', $node->id);
     $response->assertJsonPath('panel_url', 'https://panel.example.test');
     $response->assertJsonPath('allow_insecure', true);
@@ -53,6 +54,29 @@ test('deploy token creates key', function () {
     }
     // The returned token is the identifier concatenated with the decrypted secret.
     expect($response->json('token'))->toStartWith($key->identifier);
+    expect($response->json('deploy_key'))->toStartWith(NodeDeployKey::PREFIX);
+    expect(NodeDeployKey::decode($response->json('deploy_key')))->toBe([
+        'panel_url' => 'https://panel.example.test',
+        'api_key' => $response->json('token'),
+    ]);
+});
+test('deploy key creates a new node command without a panel url flag', function () {
+    config()->set('app.url', 'https://panel.example.test/');
+    config()->set('app.debug', false);
+
+    $response = $this->postJson(route('api.admin.nodes.deploy-key'));
+
+    $response->assertStatus(Response::HTTP_OK);
+    $response->assertJsonStructure(['token', 'deploy_key', 'panel_url', 'allow_insecure', 'command']);
+    $response->assertJsonPath('panel_url', 'https://panel.example.test');
+    $response->assertJsonPath('allow_insecure', false);
+    expect($response->json('command'))
+        ->toContain('--api-key '.$response->json('deploy_key'))
+        ->not->toContain('--panel-url');
+    expect(NodeDeployKey::decode($response->json('deploy_key')))->toBe([
+        'panel_url' => 'https://panel.example.test',
+        'api_key' => $response->json('token'),
+    ]);
 });
 test('deploy token reuses existing key', function () {
     $node = Node::factory()->for(Location::factory())->create();

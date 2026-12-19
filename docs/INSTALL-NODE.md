@@ -8,16 +8,23 @@ Repository: [saolyhour404-dev/pterodactyl-panel-custom](https://github.com/saoly
 
 - A **fresh VPS** running Ubuntu 22.04, 24.04, or 26.04, or Debian 12 or 13, with `root`/`sudo` access and systemd. KVM virtualization is recommended; OpenVZ/LXC may not run Docker/Wings.
 - Outbound internet access to GitHub (Wings download and Docker install script), Ubuntu/Debian package repositories, and your Panel URL.
-- A **Panel URL** and an **Application API key** with read/write permissions for nodes, allocations, and locations.
+- A **node deploy key** generated in the Panel with read/write permissions for nodes, allocations, and locations. The `ptdeploy_...` deploy key embeds the Panel URL, so the install command does not need a `--panel-url` flag.
   - If you installed the Panel with this repository’s one-command installer, it already created a default location and a node deployment API key, saved the key to `/root/pterodactyl-install-credentials.txt` (root-only), and printed a complete ready-to-run node command in the final summary.
-  - For an existing Panel, create an Application API key under **Admin → Application API** with **Nodes**, **Allocations**, and **Locations** set to **Read & Write** (or run `php artisan p:node:deploy-key` on the Panel server as root).
+  - For an existing Panel, click **Admin → Nodes → Deploy new node** to generate the deploy command, or create an Application API key under **Admin → Application API** with **Nodes**, **Allocations**, and **Locations** set to **Read & Write** (plain `ptla_...` keys also require `--panel-url`; or run `php artisan p:node:deploy-key` on the Panel server as root).
 - If the Panel is served over HTTPS, use a **domain for the node** (for example `node.example.com`) with an A/AAAA DNS record pointing to the new VPS so Wings can use automatic Let's Encrypt HTTPS. Browsers block the server console on an HTTP node loaded from an HTTPS Panel. Ports **80**, **8080**, **2022**, and your game allocation ports must be reachable.
 
 ## One command on the new VPS
 
-The easiest way for an additional VPS (VPS 2, etc.): open **Admin → Nodes → Deploy new node** in the Panel. It creates/reuses a node deployment API key and shows a complete one-command installer with the Panel URL and key already included; copy it and run it on the new VPS. You do not need to type the Panel URL manually. When run in a terminal it asks for a node domain or IP (press Enter for the detected public IPv4 over HTTP; type a node domain with DNS pointed at the VPS for automatic HTTPS).
+The easiest way for an additional VPS (VPS 2, etc.): open **Admin → Nodes → Deploy new node** in the Panel. It creates/reuses a node deployment API key and shows a complete one-command installer using a `ptdeploy_...` deploy key; copy it and run it on the new VPS. The deploy key already contains the Panel URL, so no `--panel-url` flag is needed. When run in a terminal it asks for a node domain or IP (press Enter for the detected public IPv4 over HTTP; type a node domain with DNS pointed at the VPS for automatic HTTPS).
 
-You can also use the command printed by the Panel installer, or build it from your Panel URL and deploy key:
+You can also use the command printed by the Panel installer, or build it from a generated node deploy key:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
+  --api-key ptdeploy_your_deploy_key
+```
+
+If you prefer a plain Application API key (`ptla_...`), pass the Panel URL as well:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
@@ -44,7 +51,7 @@ If you already created the node in the Panel UI, open **Admin → Nodes → the 
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
-  --panel-url https://panel.example.com --api-key ptla_... --node-id 1 \
+  --api-key ptdeploy_... --node-id 1 \
   --name "Node 1" --domain node.example.com --scheme https --daemon-port 8080 --sftp-port 2022 \
   --daemon-base /var/lib/pterodactyl/volumes --location 1
 ```
@@ -57,7 +64,7 @@ When the Panel uses HTTPS, give the node its own domain and point its DNS A/AAAA
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
-  --panel-url https://panel.example.com --api-key ptla_your_deploy_key \
+  --api-key ptdeploy_your_deploy_key \
   --domain node.example.com \
   --name "Node 1"
 ```
@@ -71,7 +78,7 @@ If another service on the node VPS already uses TCP port `80`, the installer aut
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s -- \
-  --panel-url https://panel.example.com --api-key ptla_your_deploy_key \
+  --api-key ptdeploy_your_deploy_key \
   --node-id 1 --domain node.example.com --scheme https \
   --cloudflare-token YOUR_REAL_CLOUDFLARE_API_TOKEN
 ```
@@ -93,8 +100,8 @@ Run with `--help` for the full list.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--panel-url URL` | required | Panel URL, e.g. `https://panel.example.com` or `http://203.0.113.10`. |
-| `--api-key TOKEN` | required | Application API key with nodes, allocations, and locations read/write (or `PANEL_API_KEY` env var). |
+| `--panel-url URL` | optional with `ptdeploy_...` deploy key | Panel URL, e.g. `https://panel.example.com` or `http://203.0.113.10`. Required when `--api-key` is a plain `ptla_...` Application API key. |
+| `--api-key TOKEN` | required | Node deployment key generated in the Panel (`ptdeploy_...`, embeds the Panel URL), or a plain Application API key with nodes, allocations, and locations read/write plus `--panel-url` (or `PANEL_API_KEY` env var). |
 | `--name NAME` | server hostname | Node name shown in the Panel. |
 | `--domain HOST` / `--fqdn HOST` | prompted if terminal, otherwise detected public IPv4 | Node domain or IP used by the Panel/browsers to reach Wings; a domain enables automatic Let's Encrypt HTTPS. |
 | `--location ID` | first location or creates `default` | Existing location ID for the node. |
@@ -117,7 +124,7 @@ Environment variables are also supported for automation: `PANEL_URL`, `PANEL_API
 ## Notes and troubleshooting
 
 - **Default HTTP node with an HTTPS Panel:** the console will be blocked as mixed content. Use a node domain with `--domain node.example.com` so Wings uses HTTPS.
-- **Certificate fails:** confirm the node domain’s DNS A/AAAA record points to this VPS and port 80 is open, then rerun the same command. If you created the node already, rerun with `--node-id <id>` or delete the node in the Panel and run again.
+- **Certificate fails:** confirm the node domain’s DNS A/AAAA record points to this VPS and port 80 is open, then rerun the same command. When Nginx already occupies port 80, the installer first tries an Nginx webroot ACME block and then automatically retries with Certbot standalone (briefly stopping and restarting Nginx, with renewal hooks saved), so no manual Nginx edits are needed. If both methods fail, port 80 is blocked externally — use `--cloudflare-token` for DNS-01 instead. If you created the node already, rerun with `--node-id <id>` or delete the node in the Panel and run again.
 - **Partial failure / retry:** if node creation succeeded but a later step failed, rerun with `--node-id <created node id>` (and `--no-allocations` if allocations already exist) to finish configuring Wings without creating a duplicate node. Allocations are idempotent.
 - **Wings failed to start:** check `journalctl -u wings -n 100 --no-pager` or `systemctl status wings`. If you see `listen tcp 0.0.0.0:8080: bind: address already in use`, another service on the VPS is using the daemon port; the installer now stops any old Wings service, detects an occupied daemon port, automatically picks the next free port, updates the Panel node's Daemon Port to match, and configures Wings on it (also allow the new port in any provider firewall). The other common causes are an HTTPS certificate missing at `/etc/letsencrypt/live/<fqdn>/` or Docker not running. If you see `invalid pool request: Pool overlaps with other one on this address space`, Wings' Docker subnet conflicts with another Docker network; the installer now automatically picks a free private subnet/gateway and writes `docker.network.interfaces.v4`/`v6` into `/etc/pterodactyl/config.yml` before starting Wings. On an older node rerun the installer with `--node-id <node>` (or edit the config, then `systemctl restart wings`).
 - **Panel node page shows `Latest: 1.13.6` with Daemon Version / System Information / Total CPU Threads `Unavailable`:** The Panel server cannot reach Wings' `GET /api/system` API. Rerun the node installer on the node VPS with `--node-id <id>` and the correct `--domain`/`--scheme`/`--daemon-port` flags; it now updates the existing Panel node FQDN/scheme/settings to match, restarts Wings, and runs local + public API checks. Also make sure the node's provider firewall/security group allows inbound TCP `8080` (and `2022` for SFTP). From the **Panel server** test:

@@ -429,6 +429,7 @@ export type AdminNodeConfigurationResponse = {
 export type AdminNodeDeployTokenResponse = {
     node: number;
     token: string;
+    deploy_key: string;
     panel_url: string;
     allow_insecure: boolean;
 };

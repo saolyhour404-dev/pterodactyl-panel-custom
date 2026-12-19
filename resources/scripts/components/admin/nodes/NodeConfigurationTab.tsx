@@ -68,22 +68,23 @@ export default function NodeConfigurationTab() {
         });
     };
 
-    const deploy = token as (DeployToken & {
-        name?: string;
-        fqdn?: string;
-        scheme?: string;
-        daemon_port?: number;
-        sftp_port?: number;
-        daemon_base?: string;
-        behind_proxy?: boolean;
-        location_id?: number;
-    }) | null;
+    const deploy = token as
+        | (DeployToken & {
+              name?: string;
+              fqdn?: string;
+              scheme?: string;
+              daemon_port?: number;
+              sftp_port?: number;
+              daemon_base?: string;
+              behind_proxy?: boolean;
+              location_id?: number;
+          })
+        | null;
 
     const command = deploy
         ? [
               'curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/install-node.sh | sudo bash -s --',
-              `--panel-url ${deploy.panel_url}`,
-              `--api-key ${deploy.token}`,
+              `--api-key ${deploy.deploy_key}`,
               `--node-id ${deploy.node}`,
               deploy.name ? `--name "${deploy.name.replace(/"/g, '')}"` : '',
               deploy.fqdn ? `--domain ${deploy.fqdn}` : '',
@@ -103,8 +104,9 @@ export default function NodeConfigurationTab() {
         <div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
             <Dialog open={token !== null} title='Auto-deploy command generated' onClose={() => setToken(null)}>
                 <p className='text-sm text-muted-foreground mb-4'>
-                    Run the following command on a fresh target VPS to install Docker + Wings, configure this node
-                    from the Panel, and start the Wings service.
+                    Run the following command on a fresh target VPS to install Docker + Wings, configure this node from
+                    the Panel, and start the Wings service. The deploy key already contains this Panel&apos;s address,
+                    so no Panel URL is needed.
                 </p>
                 <div className='relative'>
                     <CopyOnClick text={command} showInNotification={false}>

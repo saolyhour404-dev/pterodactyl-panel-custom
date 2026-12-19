@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
-import {
-    type NewNodeDeployKey,
-    useGenerateNewNodeDeployKey,
-} from '@/api/admin/nodes/queries';
+import { type NewNodeDeployKey, useGenerateNewNodeDeployKey } from '@/api/admin/nodes/queries';
 import { Dialog } from '@/components/elements/dialog';
 import Button from '@/components/elements/Button';
 import { NewButton } from '@/components/elements/NewButton';
@@ -50,8 +47,9 @@ export default function GenerateNodeDeployButton() {
                     HTTPS, use a node domain so the browser server console works.
                 </p>
                 <p className='mt-2 text-xs text-muted-foreground'>
-                    The command already includes this Panel&apos;s URL and a node deployment API key with nodes,
-                    allocations, and locations permissions. Keep it secret.
+                    The command only needs the generated node deploy key — it already contains this Panel&apos;s address
+                    (no <code>--panel-url</code> needed) and nodes, allocations, and locations permissions. Keep it
+                    secret.
                 </p>
                 <div className='mt-6 flex justify-end'>
                     <Button type='button' onClick={() => setResult(null)}>
@@ -59,7 +57,12 @@ export default function GenerateNodeDeployButton() {
                     </Button>
                 </div>
             </Dialog>
-            <NewButton type='button' onClick={generate} disabled={generateDeployKey.isPending} isLoading={generateDeployKey.isPending}>
+            <NewButton
+                type='button'
+                onClick={generate}
+                disabled={generateDeployKey.isPending}
+                isLoading={generateDeployKey.isPending}
+            >
                 Deploy new node
             </NewButton>
         </>
