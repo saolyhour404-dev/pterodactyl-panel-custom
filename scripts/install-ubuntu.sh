@@ -496,23 +496,29 @@ fi
 # instead of stdin. A non-interactive run (or no terminal) keeps the flag/default behavior.
 if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
     if [[ -z "$ADMIN_EMAIL" || -z "$ADMIN_PASSWORD" ]]; then
-        printf '\nAdministrator account setup (type your answer and press Enter):\n' > /dev/tty
+        printf '\nAdministrator account setup (Admin-Email and Admin-Password; press Enter after typing):\n' > /dev/tty
     fi
 
     # Make sure Enter (CR) is accepted as a line ending on serial/web consoles too.
-    stty icrnl < /dev/tty 2>/dev/null || true
+    stty icrnl echo < /dev/tty 2>/dev/null || true
 
     if [[ -z "$ADMIN_EMAIL" ]]; then
         while true; do
             admin_email_answer=''
 
             if [[ -n "$ADMIN_EMAIL_DEFAULT" ]]; then
-                printf 'Administrator email [%s]: ' "$ADMIN_EMAIL_DEFAULT" > /dev/tty
+                printf 'Admin-Email [%s]: ' "$ADMIN_EMAIL_DEFAULT" > /dev/tty
             else
-                printf 'Administrator email: ' > /dev/tty
+                printf 'Admin-Email: ' > /dev/tty
             fi
 
-            IFS= read -r admin_email_answer < /dev/tty || admin_email_answer=''
+            if ! IFS= read -r admin_email_answer < /dev/tty; then
+                if [[ -n "$ADMIN_EMAIL_DEFAULT" ]]; then
+                    admin_email_answer=$ADMIN_EMAIL_DEFAULT
+                else
+                    die "--admin-email is required when no terminal input is available."
+                fi
+            fi
 
             if [[ -z "$admin_email_answer" ]]; then
                 admin_email_answer=$ADMIN_EMAIL_DEFAULT
@@ -523,7 +529,11 @@ if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
                 break
             fi
 
-            printf 'Please enter a valid email address.\n' > /dev/tty
+            if [[ -z "$admin_email_answer" ]]; then
+                printf 'Admin-Email is required. Enter an email address such as admin@example.com.\n' > /dev/tty
+            else
+                printf 'Please enter a valid email address.\n' > /dev/tty
+            fi
         done
     fi
 
@@ -532,8 +542,10 @@ if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
             admin_password_answer=''
             confirm_password_answer=''
 
-            printf 'Administrator password (hidden; leave blank to generate automatically): ' > /dev/tty
-            IFS= read -r -s admin_password_answer < /dev/tty || admin_password_answer=''
+            printf 'Admin-Password (hidden; leave blank for a random password): ' > /dev/tty
+            if ! IFS= read -r -s admin_password_answer < /dev/tty; then
+                admin_password_answer=''
+            fi
             printf '\n' > /dev/tty
 
             if [[ -z "$admin_password_answer" ]]; then
@@ -545,8 +557,10 @@ if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
                 continue
             fi
 
-            printf 'Confirm administrator password (hidden): ' > /dev/tty
-            IFS= read -r -s confirm_password_answer < /dev/tty || confirm_password_answer=''
+            printf 'Confirm Admin-Password (hidden): ' > /dev/tty
+            if ! IFS= read -r -s confirm_password_answer < /dev/tty; then
+                confirm_password_answer=''
+            fi
             printf '\n' > /dev/tty
 
             if [[ "$confirm_password_answer" != "$admin_password_answer" ]]; then
@@ -611,6 +625,7 @@ fi
 
 if [[ -z "$ADMIN_PASSWORD" ]]; then
     ADMIN_PASSWORD=$(openssl rand -hex 16)
+    log 'Generated a random Admin-Password (shown at the end of the installation).'
 fi
 
 if [[ -z "$DB_PASSWORD" ]]; then
