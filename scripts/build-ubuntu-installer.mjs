@@ -44,6 +44,7 @@ const sourceEntries = [
     'composer.json',
     'composer.lock',
     '.env.example',
+    'update-panel.sh',
     'LICENSE.md',
 ];
 

@@ -202,6 +202,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Panel Updates
+    |--------------------------------------------------------------------------
+    |
+    | The p:update command and update-panel.sh download updates from this
+    | repository by default. Override these for a custom fork.
+    |
+    */
+
+    'updates' => [
+        'repository' => env('PTERODACTYL_UPDATE_REPOSITORY', 'saolyhour404-dev/pterodactyl-panel-custom'),
+        'branch' => env('PTERODACTYL_UPDATE_BRANCH', 'main'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Custom Domains
     |--------------------------------------------------------------------------
     |

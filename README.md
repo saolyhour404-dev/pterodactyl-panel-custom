@@ -152,6 +152,23 @@ with TLS; add your 16-character Google App Password in the admin Mail page or vi
 [docs/MAIL-CONFIGURATION.md](docs/MAIL-CONFIGURATION.md) for Gmail steps, `php artisan p:environment:mail`, and
 troubleshooting.
 
+## Update the Panel in place (keeps database and files)
+
+When new features, fixes, migrations, built-in eggs, compiled frontend assets or artisan commands are added to `main`, update an existing installation without deleting anything:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/saolyhour404-dev/pterodactyl-panel-custom/main/update-panel.sh | sudo bash -s -- --yes
+```
+
+Or run the built-in artisan command from the Panel directory as root:
+
+```bash
+cd /var/www/pterodactyl
+sudo php artisan p:update --yes
+```
+
+The updater downloads the latest source, puts the Panel in maintenance mode, replaces application files/commands, runs `composer install`, applies new database migrations, reseeds built-in eggs, clears caches, restarts the queue worker/PHP-FPM and brings the Panel back online. The database data, `.env`, `storage/`, `extensions/` and user files are preserved. Options include `--branch`, `--repo`, `--url`, `--skip-composer`, `--skip-seed`, `--no-restart` and `--no-chown`; see [docs/UPDATE-PANEL.md](docs/UPDATE-PANEL.md) for details and troubleshooting.
+
 ## Delete / reinstall the Panel
 
 One-command removal (stops/removes Panel services, NGINX site, database, Redis cache, files, and credentials):
