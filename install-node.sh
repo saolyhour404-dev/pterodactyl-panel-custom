@@ -548,6 +548,9 @@ detect_public_ipv4() {
 if [[ "$NONINTERACTIVE" -eq 0 ]] && { true < /dev/tty > /dev/tty; } 2>/dev/null; then
     TTY_INTERACTIVE=1
     ensure_foreground_tty
+    # Reset raw terminal modes left by serial/web consoles and accept Enter (CR) too.
+    stty sane < /dev/tty 2>/dev/null || true
+    stty icrnl echo icanon < /dev/tty 2>/dev/null || true
 fi
 
 if [[ -z "$NODE_FQDN" || ( -z "$ALLOCATION_IP" && "$SKIP_ALLOCATIONS" -eq 0 ) ]]; then
@@ -1018,6 +1021,8 @@ if [[ "$NODE_SCHEME" == 'https' ]]; then
             fi
 
             if [[ "$TTY_INTERACTIVE" -eq 1 && "$FORCE_SSL" -eq 0 ]]; then
+                stty sane < /dev/tty 2>/dev/null || true
+                stty icrnl echo icanon < /dev/tty 2>/dev/null || true
                 printf '\nCould not obtain a Let'\''s Encrypt certificate for %s.\n' "$NODE_FQDN" > /dev/tty
                 printf '  [1] Retry Let'\''s Encrypt (after fixing DNS / disabling Cloudflare proxy / opening port 80)\n' > /dev/tty
                 printf '  [2] Enter a Cloudflare API token (DNS-01)\n' > /dev/tty
