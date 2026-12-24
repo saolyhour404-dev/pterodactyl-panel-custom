@@ -113,7 +113,7 @@ This build ships ten built-in **Web Apps** eggs, seeded automatically on fresh i
 - **Redis 7** — standalone persistent Redis cache, queue, and key-value server.
 - **Python Web App** — Python 3.12 + FastAPI/Uvicorn runtime (or deploy your own Git project; Django/Flask via `START_COMMAND`).
 - **Node.js Web App** — Node.js 24 + Express/Next.js/Fastify/NestJS runtime with automatic `npm install`/`npm run build` and a starter Express app (or deploy your own Git project).
-- **Laravel Web App** — Laravel served by FrankenPHP with MySQL and optional Redis support.
+- **Laravel Web App** — Laravel served by FrankenPHP with a bundled MariaDB 11.4 MySQL server that automatically creates the database and user (or connect an external MySQL server with `USE_BUILTIN_MYSQL=0`).
 - **PHP Web App** — generic PHP 8 + FrankenPHP + Composer runtime for plain PHP apps, PHP APIs, WordPress, Symfony, CodeIgniter, and other Composer projects.
 - **Static Web App** — HTML/CSS/JS, SPA, and docs hosting with Caddy/FrankenPHP, automatic `WEB_ROOT` detection, SPA fallback, and an optional Node.js 24 install/build pipeline.
 - **Go Web App** — Go 1.27 web app / API runtime that builds from source and rebuilds automatically when Go files change.

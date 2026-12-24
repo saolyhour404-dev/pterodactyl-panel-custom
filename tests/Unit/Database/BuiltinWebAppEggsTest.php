@@ -35,7 +35,7 @@ test('built-in web app eggs are valid importable definitions', function (string 
     'redis' => ['egg-redis.json', 'Redis 7', 'ghcr.io/pterodactyl/yolks:redis_7'],
     'python' => ['egg-python-web-app.json', 'Python Web App', 'ghcr.io/pterodactyl/yolks:python_3.12'],
     'node' => ['egg-nodejs-web-app.json', 'Node.js Web App', 'ghcr.io/pterodactyl/yolks:nodejs_24'],
-    'laravel' => ['egg-laravel-web-app.json', 'Laravel Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
+    'laravel' => ['egg-laravel-web-app.json', 'Laravel Web App', 'ghcr.io/parkervcp/yolks:mariadb_11.4'],
     'php' => ['egg-php-web-app.json', 'PHP Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
     'static' => ['egg-static-web-app.json', 'Static Web App', 'ghcr.io/pterodactyl/yolks:nodejs_24'],
     'go' => ['egg-go-web-app.json', 'Go Web App', 'ghcr.io/pterodactyl/yolks:debian_bookworm'],
@@ -127,6 +127,23 @@ test('the node web app egg installs npm dependencies, builds automatically, and 
         ->and($egg->scriptInstall)->toContain('Starter Node.js app')
         ->and($egg->scriptInstall)->toContain('PORT="${SERVER_PORT:-3000}"')
         ->and($egg->scriptInstall)->toContain('[PteroStack] READY');
+});
+
+test('the laravel web app egg bundles MariaDB and creates the database automatically', function (): void {
+    $egg = EggImportData::fromJson(File::get(database_path('Seeders/eggs/web-apps/egg-laravel-web-app.json')));
+    $variables = collect($egg->variables)->keyBy(fn ($variable): string => $variable->environmentVariable);
+
+    expect($variables['USE_BUILTIN_MYSQL']->defaultValue)->toBe('1')
+        ->and($variables['DB_DATABASE']->defaultValue)->toBe('laravel')
+        ->and($variables['DB_USERNAME']->defaultValue)->toBe('laravel')
+        ->and($egg->scriptContainer)->toBe('mariadb:11.4')
+        ->and($egg->scriptInstall)->toContain('mariadb-install-db')
+        ->and($egg->scriptInstall)->toContain('mariadbd --defaults-file=')
+        ->and($egg->scriptInstall)->toContain('CREATE DATABASE IF NOT EXISTS')
+        ->and($egg->scriptInstall)->toContain('CREATE USER IF NOT EXISTS')
+        ->and($egg->scriptInstall)->toContain('USE_BUILTIN_MYSQL')
+        ->and($egg->scriptInstall)->toContain('BOOTSTRAP_SCRIPT')
+        ->and($egg->scriptInstall)->toContain('find "$BASE_DIR/data" -type f -exec chmod 666');
 });
 
 test('the php web app egg supports generic php projects, composer, and configurable limits', function (): void {
