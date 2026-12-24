@@ -126,6 +126,10 @@ All runtime eggs also provide an interactive console shell so you can run comman
 
 Each server's **GitHub** page (**Server → GitHub**) connects one or more GitHub repositories to a server folder. On every push to the configured branch the Panel downloads the commit archive and copies its files into the server through Wings; you can also trigger **Deploy now** manually. Connecting a repository with a GitHub token creates the repository webhook automatically (otherwise the page shows the payload URL and secret to add it manually), and recent deployments, failures, and webhook status are shown in the page. See [docs/GITHUB-DEPLOYMENT.md](docs/GITHUB-DEPLOYMENT.md) for token permissions, manual webhook setup, protected files, and troubleshooting.
 
+## Custom domains and SSL certificates
+
+Each server's **Custom Domains** page (**Server → Custom Domains**) lets you add your own domain, see the DNS record and allocation to point it at, and secure it with a free **Let's Encrypt** certificate (HTTP-01 or Cloudflare DNS-01 validation) or by importing an existing certificate and private key. Certificates and keys are stored encrypted, and the page shows issuer, covered names, fingerprint and expiry with the option to copy the stored PEM files. See [docs/CUSTOM-DOMAINS.md](docs/CUSTOM-DOMAINS.md) for DNS setup, validation methods, API endpoints, permissions, and configuration.
+
 ## SSO server delivery API (selling website integration)
 
 For a selling/billing website, the Panel includes SSO delivery endpoints under `/api/application/sso`:

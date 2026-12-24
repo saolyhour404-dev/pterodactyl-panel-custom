@@ -65,6 +65,7 @@ import { serverBackupsQueryOptions } from '@/api/server/backups/queries';
 import { serverDatabasesQueryOptions } from '@/api/server/databases/queries';
 import { serverAllocationsQueryOptions } from '@/api/server/network/queries';
 import { githubDeploymentsQueryOptions } from '@/api/server/github/queries';
+import { customDomainsQueryOptions } from '@/api/server/domains/queries';
 import { serverStartupQueryOptions } from '@/api/server/startup/queries';
 import { serverScheduleQueryOptions, serverSchedulesQueryOptions } from '@/api/server/schedules/queries';
 import { serverSubusersQueryOptions } from '@/api/server/users/queries';
@@ -391,6 +392,19 @@ const serverChildren = [
             });
         },
         component: pageRoute('page.server.network', 'allocation.*'),
+    }),
+    createRoute({
+        getParentRoute: () => serverRoute,
+        path: 'custom-domains',
+        staticData: { nav: { label: 'Custom Domains', permission: 'settings.domains', icon: 'globe-lock' } },
+        beforeLoad: requireServerPermission('settings.domains'),
+        loader: async ({ context }) => {
+            await context.queryClient.ensureQueryData({
+                ...customDomainsQueryOptions(context.serverUuid),
+                revalidateIfStale: true,
+            });
+        },
+        component: pageRoute('page.server.domains', 'settings.domains'),
     }),
     createRoute({
         getParentRoute: () => serverRoute,

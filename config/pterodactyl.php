@@ -199,4 +199,29 @@ return [
     'features' => [
         'new_server_identifiers' => (bool) env('PTERODACTYL_USE_SERVER_IDENTIFIERS', false),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Custom Domains
+    |--------------------------------------------------------------------------
+    |
+    | Custom domains can obtain Let's Encrypt certificates through ACME
+    | (HTTP-01 or Cloudflare DNS-01) or import an existing certificate.
+    |
+    */
+
+    'custom_domains' => [
+        'max_per_server' => (int) env('PTERODACTYL_CUSTOM_DOMAINS_MAX_PER_SERVER', 20),
+        'acme' => [
+            'directory' => env('PTERODACTYL_CUSTOM_DOMAINS_ACME_DIRECTORY', 'https://acme-v02.api.letsencrypt.org/directory'),
+            'contact' => env('PTERODACTYL_CUSTOM_DOMAINS_ACME_CONTACT'),
+            'timeout' => (int) env('PTERODACTYL_CUSTOM_DOMAINS_ACME_TIMEOUT', 60),
+            'poll_interval_ms' => (int) env('PTERODACTYL_CUSTOM_DOMAINS_ACME_POLL_INTERVAL_MS', 2000),
+            'account_key_path' => env('PTERODACTYL_CUSTOM_DOMAINS_ACME_ACCOUNT_KEY', 'app/private/acme/account.key'),
+        ],
+        'dns' => [
+            'timeout' => (int) env('PTERODACTYL_CUSTOM_DOMAINS_DNS_TIMEOUT', 60),
+            'poll_interval_ms' => (int) env('PTERODACTYL_CUSTOM_DOMAINS_DNS_POLL_INTERVAL_MS', 2000),
+        ],
+    ],
 ];

@@ -531,6 +531,20 @@
             "export": "default"
         }
     },
+    "page.server.domains": {
+        "kind": "page",
+        "context": "server",
+        "slots": [],
+        "fixtures": [
+            "default",
+            "loading",
+            "error"
+        ],
+        "classic": {
+            "file": "views/server/domains/DomainsPage.tsx",
+            "export": "default"
+        }
+    },
     "page.server.files": {
         "kind": "page",
         "context": "server",
@@ -798,6 +812,24 @@
         ],
         "classic": {
             "file": "views/server/settings/ServerDebug.tsx",
+            "export": "default"
+        }
+    },
+    "server.domains": {
+        "kind": "block",
+        "context": "server",
+        "slots": [],
+        "fixtures": [
+            "default",
+            "empty",
+            "multiple",
+            "failed",
+            "expired",
+            "noTarget",
+            "readOnly"
+        ],
+        "classic": {
+            "file": "views/server/domains/DomainsManager.tsx",
             "export": "default"
         }
     },

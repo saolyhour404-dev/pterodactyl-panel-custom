@@ -11,6 +11,7 @@ export type * from './server/backups';
 export type * from './server/conflict';
 export type * from './server/console';
 export type * from './server/databases';
+export type * from './server/domains';
 export type * from './server/features';
 export type * from './server/files';
 export type * from './server/github';

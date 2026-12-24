@@ -20,6 +20,7 @@ const databases = { load: () => import('./server/databases') };
 const features = { load: () => import('./server/features') };
 const files = { load: () => import('./server/files') };
 const github = { load: () => import('./server/github') };
+const domains = { load: () => import('./server/domains') };
 const network = { load: () => import('./server/network') };
 const plugins = { load: () => import('./server/plugins') };
 const schedules = { load: () => import('./server/schedules') };
@@ -146,6 +147,8 @@ defineView('server.files.details', {
 });
 defineView('page.server.github', { ...viewPage('page.server.github'), ...github });
 defineView('server.github', { context: 'server', ...github });
+defineView('page.server.domains', { ...viewPage('page.server.domains'), ...domains });
+defineView('server.domains', { context: 'server', ...domains });
 defineView('page.server.plugins', { ...viewPage('page.server.plugins'), ...plugins });
 defineView('page.server.files.editor', { ...viewPage('page.server.files.editor'), ...files });
 defineView('server.files.editor', { context: 'server', placeholder: spinner, ...files });

@@ -243,6 +243,16 @@ class Server extends Model implements Identifiable
     }
 
     /**
+     * Custom domains pointed at this server, with their SSL certificates.
+     *
+     * @return HasMany<CustomDomain, $this>
+     */
+    public function customDomains(): HasMany
+    {
+        return $this->hasMany(CustomDomain::class);
+    }
+
+    /**
      * Gets the environment variable overrides stored specifically for this server.
      *
      * @return HasMany<ServerVariable, $this>

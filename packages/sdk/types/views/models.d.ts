@@ -11,6 +11,7 @@ export type * from "./server/backups.js";
 export type * from "./server/conflict.js";
 export type * from "./server/console.js";
 export type * from "./server/databases.js";
+export type * from "./server/domains.js";
 export type * from "./server/features.js";
 export type * from "./server/files.js";
 export type * from "./server/github.js";

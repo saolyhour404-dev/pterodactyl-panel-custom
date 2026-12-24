@@ -142,6 +142,7 @@ enum Permissions: string
 
     case SettingsRename = 'settings.rename';
     case SettingsReinstall = 'settings.reinstall';
+    case SettingsDomains = 'settings.domains';
 
     case ActivityRead = 'activity.read';
 }

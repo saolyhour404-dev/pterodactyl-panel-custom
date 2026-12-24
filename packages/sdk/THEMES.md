@@ -1506,6 +1506,7 @@ the view's layers; a page's **engine slots** are rendered around it by the engin
 | `page.server.backups` | server | `PageStatusModel` |  |  | `server.backups.before` `server.backups.after` | default, loading, error |
 | `page.server.console` | server | `ServerConsoleModel` | `active: boolean` | `server.console.before` `server.console.after` |  | default, installing, maintenance |
 | `page.server.databases` | server | `PageStatusModel` |  |  | `server.databases.before` `server.databases.after` | default, loading, error |
+| `page.server.domains` | server | `PageStatusModel` |  |  |  | default, loading, error |
 | `page.server.files` | server | `PageStatusModel` |  | `server.files.before` `server.files.after` |  | default, loading, error |
 | `page.server.files.editor` | server | `FileEditorPageModel` |  |  | `server.files.editor.before` `server.files.editor.after` | file, new, loading, error |
 | `page.server.github` | server | `PageStatusModel` |  |  |  | default, loading, error |
@@ -1542,6 +1543,7 @@ the view's layers; a page's **engine slots** are rendered around it by the engin
 | `server.conflict` | server | `ServerConflictModel` |  |  | installing, suspended, maintenance, transferring, restoring |
 | `server.databases` | server | `ServerDatabasesModel` |  |  | databases, full, empty, noLimit, readOnly, loading |
 | `server.debug` | server | `ServerDebugModel` |  |  | default |
+| `server.domains` | server | `ServerDomainsModel` |  |  | default, empty, multiple, failed, expired, noTarget, readOnly |
 | `server.feature.eula` | server | `EulaPromptModel` |  |  | open, accepting |
 | `server.feature.gslToken` | server | `GslTokenPromptModel` |  |  | open |
 | `server.feature.hytaleOauth` | server | `HytaleOauthPromptModel` |  |  | open |

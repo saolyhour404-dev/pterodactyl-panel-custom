@@ -121,6 +121,7 @@ class Permission extends Model
             'keys' => [
                 'rename' => 'Allows a user to rename this server and change the description of it.',
                 'reinstall' => 'Allows a user to trigger a reinstall of this server.',
+                'domains' => 'Allows a user to manage custom domains and SSL certificates for this server.',
             ],
         ],
 

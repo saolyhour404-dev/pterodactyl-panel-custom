@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Pterodactyl\Http\Concerns\ResolvesRequestContext;
 use Pterodactyl\Models\Allocation;
 use Pterodactyl\Models\Backup;
+use Pterodactyl\Models\CustomDomain;
 use Pterodactyl\Models\Database;
 use Pterodactyl\Models\GitHubDeployment;
 use Pterodactyl\Models\Schedule;
@@ -59,6 +60,7 @@ class ResourceBelongsToServer
                 // they are assigned to, so the logic is identical for them all.
                 case Allocation::class:
                 case Backup::class:
+                case CustomDomain::class:
                 case Database::class:
                 case GitHubDeployment::class:
                 case Schedule::class:

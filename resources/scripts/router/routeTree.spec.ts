@@ -103,6 +103,22 @@ it('lists Plugins in the server tools navigation', async () => {
     );
 });
 
+it('lists Custom Domains in the server navigation for users with the domains permission', async () => {
+    const { buildRouteTree } = await import('@/router/routeTree');
+    const { getAreaNav } = await import('@/router/nav');
+
+    buildRouteTree([]);
+
+    expect(getAreaNav('server')).toContainEqual(
+        expect.objectContaining({
+            segment: 'custom-domains',
+            label: 'Custom Domains',
+            permission: 'settings.domains',
+            icon: 'globe-lock',
+        })
+    );
+});
+
 it('builds the tree from the extensions it is given', async () => {
     const { buildRouteTree } = await import('@/router/routeTree');
     const { getAreaNav } = await import('@/router/nav');
