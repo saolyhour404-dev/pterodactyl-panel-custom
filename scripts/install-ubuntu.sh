@@ -291,8 +291,9 @@ TTY_INTERACTIVE=0
 if [[ "$NONINTERACTIVE" -eq 0 ]] && { true < /dev/tty > /dev/tty; } 2>/dev/null; then
     TTY_INTERACTIVE=1
     ensure_foreground_tty
-    # Make sure Enter (CR) is accepted as a line ending on serial/web consoles too.
-    stty icrnl echo < /dev/tty 2>/dev/null || true
+    # Reset terminal modes left raw by serial/web consoles and accept Enter (CR) too.
+    stty sane < /dev/tty 2>/dev/null || true
+    stty icrnl echo icanon < /dev/tty 2>/dev/null || true
 fi
 
 if [[ -z "$DOMAIN" && -z "$PANEL_URL_INPUT" ]]; then
@@ -500,7 +501,8 @@ if [[ "$TTY_INTERACTIVE" -eq 1 ]]; then
     fi
 
     # Make sure Enter (CR) is accepted as a line ending on serial/web consoles too.
-    stty icrnl echo < /dev/tty 2>/dev/null || true
+    stty sane < /dev/tty 2>/dev/null || true
+    stty icrnl echo icanon < /dev/tty 2>/dev/null || true
 
     if [[ -z "$ADMIN_EMAIL" ]]; then
         while true; do

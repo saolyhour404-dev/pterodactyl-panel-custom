@@ -212,7 +212,8 @@ if [[ "$ASSUME_YES" -ne 1 ]]; then
     fi
 
     ensure_foreground_tty
-    stty icrnl echo < /dev/tty 2>/dev/null || true
+    stty sane < /dev/tty 2>/dev/null || true
+    stty icrnl echo icanon < /dev/tty 2>/dev/null || true
     printf '\nUpdate the Panel at %s from:\n  %s\n' "$INSTALL_DIR" "$ARCHIVE_URL" > /dev/tty
     printf 'The database data, .env, storage, extensions and user files are preserved.\nType UPDATE to continue: ' > /dev/tty
     IFS= read -r confirm_answer < /dev/tty || confirm_answer=''
